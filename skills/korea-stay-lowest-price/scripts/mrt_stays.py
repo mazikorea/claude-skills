@@ -32,16 +32,16 @@ def call(name, args, timeout=60):
     req = urllib.request.Request(ENDPOINT, data=body, headers={
         "Content-Type": "application/json",
         "Accept": "application/json, text/event-stream"})
-    for wait in (0, 2, 5, 10):  # 429(요청 과다)는 간격을 늘려 재시도
+    for wait in (0, 15, 40, 75):  # 429(요청 과다)는 간격을 크게 늘려 재시도
         time.sleep(wait)
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 data = json.load(r)
             break
         except urllib.error.HTTPError as e:
-            if e.code != 429 or wait == 10:
+            if e.code != 429 or wait == 75:
                 raise
-    time.sleep(0.7)  # 연속 호출 간격
+    time.sleep(3)  # 연속 호출 간격(짧으면 429가 연달아 발생)
     if "error" in data:
         raise RuntimeError(data["error"])
     return data["result"]
@@ -63,18 +63,12 @@ def fetch_all(a, nights):
     args = {"keyword": a.keyword, "checkIn": a.checkin, "checkOut": a.checkout,
             "adultCount": a.adults, "childCount": a.children,
             "isDomestic": not a.overseas, "size": 100}
-    if a.min_rating:
-        args["minReviewRating"] = a.min_rating
     if a.stars:
         args["starRating"] = a.stars
     if a.types:
         args["stayTypes"] = a.types.split(",")
     if a.services:
         args["services"] = a.services.split(",")
-    if a.min_price:
-        args["minPrice"] = a.min_price
-    if a.max_price:
-        args["maxPrice"] = a.max_price
     rows, total = [], None
     for page in range(1, a.pages + 1):
         args["page"] = page
@@ -98,6 +92,22 @@ def fetch_all(a, nights):
         if not sc.get("pagination", {}).get("hasNextPage"):
             break
     return rows, total
+
+
+def haversine_km(lat1, lon1, lat2, lon2):
+    import math
+    p = math.radians
+    x = math.sin((p(lat2) - p(lat1)) / 2) ** 2 + math.cos(p(lat1)) * math.cos(p(lat2)) * math.sin((p(lon2) - p(lon1)) / 2) ** 2
+    return 2 * 6371 * math.asin(math.sqrt(x))
+
+
+def locate(a, gid):
+    """getStayDetail 의 위경도. 검색어가 구(區) 단위라 동네(역 반경) 판정에 쓴다."""
+    res = call("getStayDetail", {"gid": gid, "checkIn": a.checkin, "checkOut": a.checkout,
+                                 "adultCount": a.adults, "childCount": a.children})
+    t = json.loads(res["content"][0]["text"])
+    loc = t.get("location") or {}
+    return loc.get("latitude"), loc.get("longitude")
 
 
 def room_summary(a, gid):  # 객실 totalPrice = 전체 숙박 총액(세금포함)
@@ -142,10 +152,12 @@ def main():
     p.add_argument("--stars", help="fivestar|fourstar|threestar|twostar|onestar")
     p.add_argument("--types", help="HOTELS,BNB_V2,HOSTELS,MOTELS,RESORTS,PENSION_PRIVATEHOUSE,TRADITIONAL_ACCOMMODATION (쉼표)")
     p.add_argument("--services", help="WIFI,PARKING,LAUNDARY,SPA_SAUNA,FITNESS,POOL,BARBECUE,PET (쉼표)")
-    p.add_argument("--min-price", type=int, help="1박 하한(원, 서버 필터)")
-    p.add_argument("--max-price", type=int, help="1박 상한(원, 서버 필터)")
+    p.add_argument("--min-price", type=int, help="1박(세금포함) 하한 원, 클라이언트 필터")
+    p.add_argument("--max-price", type=int, help="1박(세금포함) 상한 원, 클라이언트 필터")
     p.add_argument("--max-total", type=int, help="전체 숙박 세금포함 총액 상한(클라이언트 필터)")
     p.add_argument("--free-cancel", action="store_true", help="무료취소 태그 숙소만")
+    p.add_argument("--near", help="위도,경도,반경km (예: 35.658,139.7016,1.0 = 시부야역 1km). 가격순 후보의 좌표를 조회해 반경 안만 남김")
+    p.add_argument("--near-max-calls", type=int, default=40, help="--near 좌표 조회 최대 횟수(429 방지)")
     p.add_argument("--allow-dorm", action="store_true", help="도미토리·캡슐·호스텔·게스트하우스도 포함(기본 제외)")
     p.add_argument("--pages", type=int, default=3, help="가져올 페이지 수(페이지당 100건, 기본 3=최대 300건)")
     p.add_argument("--top", type=int, default=10, help="출력 개수")
@@ -170,10 +182,32 @@ def main():
         rows = [r for r in rows if not DORM.search(r["name"] + " " + r["desc"])]
     if a.free_cancel:
         rows = [r for r in rows if r["free_cancel"]]
+    if a.min_price:  # 서버 minPrice/maxPrice 는 페이지 단위 후처리라 결과가 누락돼 클라이언트에서 건다
+        rows = [r for r in rows if r["night_tax"] >= a.min_price]
+    if a.max_price:
+        rows = [r for r in rows if r["night_tax"] <= a.max_price]
     if a.max_total:
         rows = [r for r in rows if r["total"] <= a.max_total]
     rows.sort(key=lambda r: (r["total"], -r["rating"]))
-    rows = rows[:a.top]
+    if a.near:
+        lat0, lon0, rad = (float(x) for x in a.near.split(","))
+        kept, calls = [], 0
+        for r in rows:
+            if len(kept) >= a.top or calls >= a.near_max_calls:
+                break
+            calls += 1
+            try:
+                lat, lon = locate(a, r["gid"])
+            except Exception:
+                continue
+            if lat is None:
+                continue
+            r["dist_km"] = round(haversine_km(lat0, lon0, lat, lon), 2)
+            if r["dist_km"] <= rad:
+                kept.append(r)
+        rows = kept
+    else:
+        rows = rows[:a.top]
 
     if a.detail:
         for r in rows[:a.detail]:
@@ -195,7 +229,7 @@ def main():
     print("| # | 숙소 | 유형 | 평점(리뷰) | 1박(세금포함) | 총액 | 무료취소 | 링크 |")
     print("|---|---|---|---|---|---|---|---|")
     for i, r in enumerate(rows, 1):
-        print(f"| {i} | {r['name']} | {r['desc']} | {r['rating']}({r['reviews']}) | "
+        print(f"| {i} | {r['name']}{' (%skm)' % r['dist_km'] if 'dist_km' in r else ''} | {r['desc']} | {r['rating']}({r['reviews']}) | "
               f"{r['night_tax']:,} | {r['total']:,} | {'O' if r['free_cancel'] else '-'} | {r['url']} |")
         c, f = r.get("cheapest_room"), r.get("cheapest_free_room")
         if c:
