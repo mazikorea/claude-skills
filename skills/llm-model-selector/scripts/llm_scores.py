@@ -80,37 +80,41 @@ KEYS = {"cheap": lambda r: (r["cost"], r["mins"]), "fast": lambda r: (r["mins"],
         "smart": lambda r: (-r["iq"], r["cost"]), "balanced": lambda r: (-r["total"], r["cost"])}
 
 
-def matrix(rows, profile):
-    """전 모델 × 전 업무: 모델마다 업무 기준을 통과하는 단계 1개와 그 종합 점수. 빠지는 모델 없음."""
-    models = {}
-    for r in rows:
-        models.setdefault((r["vendor"], r["model"]), []).append(r)
+EFFORT_KO = {"low": "낮음", "medium": "중간", "high": "높음", "xhigh": "매우높음", "max": "최대",
+             "non-reasoning": "추론없음", "기본": "기본"}
+
+
+def ko(e):
+    return EFFORT_KO.get(e.lower(), e)
+
+
+def ranking(rows, profile):
+    """항목 = 모델-추론등급 1개. 종합 점수 순으로 전부 줄 세우고, 업무별 기준선(최저 지능지수) 통과 여부를 붙인다."""
     tasks = profile["tasks"]
-    cells = []
-    for t in tasks:
-        picks = {}
-        for m, rs in models.items():
-            pool = [r for r in rs if r["total"] is not None and r["iq"] >= t["min_iq"] and r["mins"] <= t.get("max_min", 1e9)]
-            picks[m] = min(pool, key=KEYS[t["prefer"]]) if pool else None
-        got = [r for r in picks.values() if r]
-        best = min(got, key=KEYS[t["prefer"]]) if got else None
-        cells.append((picks, best))
-    L = ["", "## 전 모델 × 업무", "", "칸=그 업무 기준을 통과하는 추천 단계와 종합 점수. ★=해당 업무 1순위, ✕=기준 미달."]
-    for start in range(0, len(tasks), 5):
-        part = range(start, min(start + 5, len(tasks)))
-        L += ["", "| 모델 | " + " | ".join(tasks[i]["name"] for i in part) + " |", "|---|" + "---|" * len(part)]
-        for m in sorted(models):
-            row = []
-            for i in part:
-                picks, best = cells[i]
-                x = picks[m]
-                row.append("✕" if not x else ("★ " if x is best else "") + f'{x["effort"]} {x["total"]}')
-            L.append(f"| {m[1]} | " + " | ".join(row) + " |")
+    L = ["", "## 업무별 기준선 (통과하려면 지능지수가 이 이상, 시간 제한이 있으면 그 안)", "",
+         "| 번호 | 업무 | 기준선(지능지수) | 시간 제한 | 고르는 기준 |", "|--:|---|--:|--:|---|"]
+    words = {"cheap": "최저 비용", "fast": "최단 시간", "smart": "최고 능력", "balanced": "종합 점수"}
+    for n, t in enumerate(tasks, 1):
+        L.append(f'| {n} | {t["name"]} | {t["min_iq"]} | {num(t.get("max_min"), "{}분")} | {words[t["prefer"]]} |')
+    items = sorted((r for r in rows if r["total"] is not None), key=lambda r: (-r["total"], r["cost"]))
+    L += ["", "## 전체 순위 (모델-추론등급 1항목 = 1줄, 종합 점수 순)", "",
+          "통과 업무 = 위 번호 중 그 항목이 기준선(지능지수·시간)을 넘는 업무.", "",
+          "| 순위 | 모델 · 추론등급 | 종합 | 지능지수 | 능력 | 비용 | 속도 | 통과 업무 |", "|--:|---|--:|--:|--:|--:|--:|---|"]
+    for k, r in enumerate(items, 1):
+        ok = [str(n) for n, t in enumerate(tasks, 1) if r["iq"] >= t["min_iq"] and r["mins"] <= t.get("max_min", 1e9)]
+        L.append(f'| {k} | {r["model"]} {ko(r["effort"])} | **{r["total"]}** | {r["iq"]} | {r["s_cap"]} | {r["s_cost"]} | {r["s_speed"]} | {",".join(ok) or "-"} |')
+    L += ["", "## 업무별 순위 (기준선 통과 항목만, 고르는 기준 순, 상위 8)"]
+    for n, t in enumerate(tasks, 1):
+        pool = sorted((r for r in items if r["iq"] >= t["min_iq"] and r["mins"] <= t.get("max_min", 1e9)), key=KEYS[t["prefer"]])
+        L += ["", f'### {n}. {t["name"]} (기준선 {t["min_iq"]}, {words[t["prefer"]]} 순)', "",
+              "| 순위 | 모델 · 추론등급 | 지능지수 | 종합 | 작업당 달러 | 작업당 분 |", "|--:|---|--:|--:|--:|--:|"]
+        for k, r in enumerate(pool[:8], 1):
+            L.append(f'| {k} | {r["model"]} {ko(r["effort"])} | {r["iq"]} | {r["total"]} | {r["cost"]:.2f} | {r["mins"]:.1f} |')
     return "\n".join(L) + "\n"
 
 
 def label(r):
-    return "-" if not r else f'{r["model"]} {r["effort"]}'
+    return "-" if not r else f'{r["model"]} {ko(r["effort"])}'
 
 
 def num(v, fmt="{}"):
@@ -123,7 +127,7 @@ def tables(rows, recs_, meta):
     head = "| 계열 | 모델 | 추론 | 능력 | 비용 | 속도 | 종합 | 지능지수 | $/작업 | 분/작업 | 입력/출력 $/1M |"
     L += [head, "|---|---|---|--:|--:|--:|--:|--:|--:|--:|--:|"]
     for r in rows:
-        L.append(f'| {r["vendor"]} | {r["model"]} | {r["effort"]} | {r["s_cap"]} | {num(r["s_cost"])} | {num(r["s_speed"])} | '
+        L.append(f'| {r["vendor"]} | {r["model"]} | {ko(r["effort"])} | {r["s_cap"]} | {num(r["s_cost"])} | {num(r["s_speed"])} | '
                  f'**{num(r["total"])}** | {r["iq"]} | {num(r["cost"], "{:.2f}")} | {num(r["mins"], "{:.1f}")} | '
                  f'{num(r["price_in"])}/{num(r["price_out"])} |')
     if recs_:
@@ -238,7 +242,7 @@ def main():
     profile = json.load(open(a.profile, encoding="utf-8")) if os.path.exists(a.profile) else None
     md = tables(rows, recommend(allrows, profile) if profile else None, meta)
     if profile:
-        md += matrix(allrows, profile)
+        md += ranking(allrows, profile)
     os.makedirs(a.out, exist_ok=True)
     base = os.path.join(a.out, f"llm-scores-{today}" + ("-filtered" if a.models else ""))
     open(base + ".md", "w", encoding="utf-8").write(md)
