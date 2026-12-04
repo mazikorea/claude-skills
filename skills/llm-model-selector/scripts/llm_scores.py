@@ -60,26 +60,6 @@ def build(recs, weights):
     return sorted(rows, key=lambda x: (x["vendor"], x["model"], x["iq"]))
 
 
-def recommend(rows, profile):
-    out = []
-    keys = {"cheap": lambda r: (r["cost"], r["mins"]), "fast": lambda r: (r["mins"], r["cost"]),
-            "smart": lambda r: (-r["iq"], r["cost"]), "balanced": lambda r: (-r["total"], r["cost"])}
-    for t in profile["tasks"]:
-        pool = [r for r in rows if r["total"] is not None and r["iq"] >= t["min_iq"]
-                and r["mins"] <= t.get("max_min", 1e9)]
-        key = keys[t["prefer"]]
-        picks = {}
-        for v in ("Claude", "ChatGPT", "Gemini", "Grok"):
-            c = sorted((r for r in pool if r["vendor"] == v), key=key)
-            picks[v] = c[0] if c else None
-        out.append((t, sorted(pool, key=key)[0] if pool else None, picks))
-    return out
-
-
-KEYS = {"cheap": lambda r: (r["cost"], r["mins"]), "fast": lambda r: (r["mins"], r["cost"]),
-        "smart": lambda r: (-r["iq"], r["cost"]), "balanced": lambda r: (-r["total"], r["cost"])}
-
-
 EFFORT_KO = {"low": "낮음", "medium": "중간", "high": "높음", "xhigh": "매우높음", "max": "최대",
              "non-reasoning": "추론없음", "기본": "기본"}
 
@@ -88,28 +68,35 @@ def ko(e):
     return EFFORT_KO.get(e.lower(), e)
 
 
-def ranking(rows, profile):
-    """항목 = 모델-추론등급 1개. 종합 점수 순으로 전부 줄 세우고, 업무별 기준선(최저 지능지수) 통과 여부를 붙인다."""
-    tasks = profile["tasks"]
-    L = ["", "## 업무별 기준선 (통과하려면 지능지수가 이 이상, 시간 제한이 있으면 그 안)", "",
-         "| 번호 | 업무 | 기준선(지능지수) | 시간 제한 | 고르는 기준 |", "|--:|---|--:|--:|---|"]
-    words = {"cheap": "최저 비용", "fast": "최단 시간", "smart": "최고 능력", "balanced": "종합 점수"}
-    for n, t in enumerate(tasks, 1):
-        L.append(f'| {n} | {t["name"]} | {t["min_iq"]} | {num(t.get("max_min"), "{}분")} | {words[t["prefer"]]} |')
-    items = sorted((r for r in rows if r["total"] is not None), key=lambda r: (-r["total"], r["cost"]))
-    L += ["", "## 전체 순위 (모델-추론등급 1항목 = 1줄, 종합 점수 순)", "",
-          "통과 업무 = 위 번호 중 그 항목이 기준선(지능지수·시간)을 넘는 업무.", "",
-          "| 순위 | 모델 · 추론등급 | 종합 | 지능지수 | 능력 | 비용 | 속도 | 통과 업무 |", "|--:|---|--:|--:|--:|--:|--:|---|"]
+def ranking(rows):
+    """항목 = 모델-추론등급 1개. 지능지수 순으로 전부 줄 세운다."""
+    items = sorted((r for r in rows if r["total"] is not None), key=lambda r: (-r["iq"], r["cost"]))
+    L = ["", "## 지능순 전체 표 (모델·추론등급 1개 = 1줄)", "",
+         "| 순위 | 모델 · 추론등급 | 지능지수 | 비용 | 속도 | 종합 |", "|--:|---|--:|--:|--:|--:|"]
     for k, r in enumerate(items, 1):
-        ok = [str(n) for n, t in enumerate(tasks, 1) if r["iq"] >= t["min_iq"] and r["mins"] <= t.get("max_min", 1e9)]
-        L.append(f'| {k} | {r["model"]} {ko(r["effort"])} | **{r["total"]}** | {r["iq"]} | {r["s_cap"]} | {r["s_cost"]} | {r["s_speed"]} | {",".join(ok) or "-"} |')
-    L += ["", "## 업무별 순위 (기준선 통과 항목만, 고르는 기준 순, 상위 8)"]
-    for n, t in enumerate(tasks, 1):
-        pool = sorted((r for r in items if r["iq"] >= t["min_iq"] and r["mins"] <= t.get("max_min", 1e9)), key=KEYS[t["prefer"]])
-        L += ["", f'### {n}. {t["name"]} (기준선 {t["min_iq"]}, {words[t["prefer"]]} 순)', "",
-              "| 순위 | 모델 · 추론등급 | 지능지수 | 종합 | 작업당 달러 | 작업당 분 |", "|--:|---|--:|--:|--:|--:|"]
-        for k, r in enumerate(pool[:8], 1):
-            L.append(f'| {k} | {r["model"]} {ko(r["effort"])} | {r["iq"]} | {r["total"]} | {r["cost"]:.2f} | {r["mins"]:.1f} |')
+        L.append(f'| {k} | {r["model"]} {ko(r["effort"])} | {r["iq"]} | {r["s_cost"]} | {r["s_speed"]} | {r["total"]} |')
+    return "\n".join(L) + "\n"
+
+
+def pick(rows, tier):
+    """가성비 = 난이도 기준(지능지수·시간)을 넘는 것 중 비용+속도 점수 합 1위. 기준을 넘는 능력은 더 쳐주지 않는다."""
+    pool = [r for r in rows if r["total"] is not None and r["iq"] >= tier["min_iq"]
+            and r["mins"] <= tier.get("max_min", 1e9)]
+    return min(pool, key=lambda r: (-(r["s_cost"] + r["s_speed"]), -r["total"])) if pool else None
+
+
+def cell(r):
+    return "-" if not r else f'{label(r)} (지능 {r["iq"]}, 비용 {r["s_cost"]}, 속도 {r["s_speed"]}, 종합 {r["total"]})'
+
+
+def tier_table(rows, profile):
+    L = ["", "## 업무 난이도별 가성비 모델", "",
+         "가성비 = 기준(지능지수·시간)을 넘는 모델 중 비용·속도 점수 합 1위. 종합은 참고로 함께 표기.", "",
+         "| 난이도 | 내 업무 | 기준 | 전체 가성비 | Claude | ChatGPT | Gemini | Grok |", "|---|---|---|---|---|---|---|---|"]
+    for t in profile["tiers"]:
+        cond = f'지능 {t["min_iq"]}+' + (f', {t["max_min"]}분 이내' if "max_min" in t else "")
+        per = [cell(pick([r for r in rows if r["vendor"] == v], t)) for v in ("Claude", "ChatGPT", "Gemini", "Grok")]
+        L.append(f'| {t["name"]} | {t["work"]} | {cond} | **{cell(pick(rows, t))}** | ' + " | ".join(per) + " |")
     return "\n".join(L) + "\n"
 
 
@@ -121,7 +108,7 @@ def num(v, fmt="{}"):
     return "-" if v is None else fmt.format(v)
 
 
-def tables(rows, recs_, meta):
+def tables(rows, meta):
     L = [f"# LLM 추론 단계별 점수 ({meta})", "",
          "점수는 100점 만점. 능력=전체 모델 최고점 대비, 비용·속도=고정 눈금 로그 환산. '-'는 원천에 값 없음.", ""]
     head = "| 계열 | 모델 | 추론 | 능력 | 비용 | 속도 | 종합 | 지능지수 | $/작업 | 분/작업 | 입력/출력 $/1M |"
@@ -130,12 +117,6 @@ def tables(rows, recs_, meta):
         L.append(f'| {r["vendor"]} | {r["model"]} | {ko(r["effort"])} | {r["s_cap"]} | {num(r["s_cost"])} | {num(r["s_speed"])} | '
                  f'**{num(r["total"])}** | {r["iq"]} | {num(r["cost"], "{:.2f}")} | {num(r["mins"], "{:.1f}")} | '
                  f'{num(r["price_in"])}/{num(r["price_out"])} |')
-    if recs_:
-        L += ["", "## 업무별 추천", "", "| 업무 | 조건 | 전체 1순위 | Claude | ChatGPT | Gemini | Grok |", "|---|---|---|---|---|---|---|"]
-        words = {"cheap": "최저 비용", "fast": "최단 시간", "smart": "최고 능력", "balanced": "종합 점수"}
-        for t, best, p in recs_:
-            cond = f'지수 {t["min_iq"]}+' + (f', {t["max_min"]}분 이내' if "max_min" in t else "") + f', {words[t["prefer"]]}'
-            L.append(f'| {t["name"]} | {cond} | **{label(best)}** | ' + " | ".join(label(p[v]) for v in ("Claude", "ChatGPT", "Gemini", "Grok")) + " |")
     return "\n".join(L) + "\n"
 
 
@@ -240,9 +221,9 @@ def main():
     if missing:
         meta += f", 원천에 없음: {'·'.join(missing)}"
     profile = json.load(open(a.profile, encoding="utf-8")) if os.path.exists(a.profile) else None
-    md = tables(rows, recommend(allrows, profile) if profile else None, meta)
-    if profile:
-        md += ranking(allrows, profile)
+    head, _, detail = tables(rows, meta).partition("\n")
+    md = head + "\n" + (tier_table(allrows, profile) if profile else "") + ranking(rows) + \
+        "\n## 계열별 전체 숫자\n" + detail
     os.makedirs(a.out, exist_ok=True)
     base = os.path.join(a.out, f"llm-scores-{today}" + ("-filtered" if a.models else ""))
     open(base + ".md", "w", encoding="utf-8").write(md)
