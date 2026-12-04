@@ -15,7 +15,8 @@ python3 -I ~/.claude/skills/llm-model-selector/scripts/llm_scores.py
 
 | 요청 | 옵션 |
 |---|---|
-| 특정 계열·모델만 ("소넷·오퍼스·제미나이") | `--models sonnet,opus,gemini` (계열명 claude/chatgpt/gemini/grok 가능) |
+| 모델 이름을 몇 개 불러도 ("소넷·오퍼스·제미나이 점수") | **필터 없이** 실행. Claude·ChatGPT·Gemini·Grok 4계열을 모두 보고하고 부른 모델을 먼저 놓는다 |
+| "○○만"이라고 한정했을 때만 | `--models sonnet,opus` (계열명 claude/chatgpt/gemini/grok 가능) |
 | 비용 중시·속도 중시 | `--weights 30,50,20` (능력,비용,속도 순, 기본 50,25,25) |
 
 결과: `~/Downloads/llm-scores/llm-scores-날짜.{html,md,json}` (`--models`를 쓰면 날짜 뒤에 `-filtered`)
@@ -25,7 +26,7 @@ python3 -I ~/.claude/skills/llm-model-selector/scripts/llm_scores.py
 ## 보고
 
 1. HTML(그래프+전체 표)을 `SendUserFile`(`display: render`)로 보낸다.
-2. 채팅에는 조회일·지수 버전, 요청한 모델의 추론 단계별 표(능력·비용·속도·종합), 업무별 추천 표를 넣는다. 필터한 결과는 모든 행을 옮긴다. 필터 없는 전체 표는 파일로 안내하고, 채팅에는 계열별 종합 상위 3행만 옮긴다.
+2. 채팅에는 조회일·지수 버전, 요청한 모델의 추론 단계별 표(능력·비용·속도·종합), 업무별 추천 표를 넣는다. 필터한 결과는 모든 행을 옮긴다. 필터 없는 실행은 채팅에 4계열 각각의 주요 모델을 "모델 × 추론 단계" 표(칸=능력/비용/속도/종합)로 옮기고, 뺀 모델은 이름을 밝혀 파일로 안내한다. 어느 계열도 빠뜨리지 않는다.
 3. 아래 읽는 법을 각각 한 줄로 덧붙인다.
 
 ## 점수 정의
