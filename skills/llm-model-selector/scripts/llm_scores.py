@@ -76,6 +76,39 @@ def recommend(rows, profile):
     return out
 
 
+KEYS = {"cheap": lambda r: (r["cost"], r["mins"]), "fast": lambda r: (r["mins"], r["cost"]),
+        "smart": lambda r: (-r["iq"], r["cost"]), "balanced": lambda r: (-r["total"], r["cost"])}
+
+
+def matrix(rows, profile):
+    """전 모델 × 전 업무: 모델마다 업무 기준을 통과하는 단계 1개와 그 종합 점수. 빠지는 모델 없음."""
+    models = {}
+    for r in rows:
+        models.setdefault((r["vendor"], r["model"]), []).append(r)
+    tasks = profile["tasks"]
+    cells = []
+    for t in tasks:
+        picks = {}
+        for m, rs in models.items():
+            pool = [r for r in rs if r["total"] is not None and r["iq"] >= t["min_iq"] and r["mins"] <= t.get("max_min", 1e9)]
+            picks[m] = min(pool, key=KEYS[t["prefer"]]) if pool else None
+        got = [r for r in picks.values() if r]
+        best = min(got, key=KEYS[t["prefer"]]) if got else None
+        cells.append((picks, best))
+    L = ["", "## 전 모델 × 업무", "", "칸=그 업무 기준을 통과하는 추천 단계와 종합 점수. ★=해당 업무 1순위, ✕=기준 미달."]
+    for start in range(0, len(tasks), 5):
+        part = range(start, min(start + 5, len(tasks)))
+        L += ["", "| 모델 | " + " | ".join(tasks[i]["name"] for i in part) + " |", "|---|" + "---|" * len(part)]
+        for m in sorted(models):
+            row = []
+            for i in part:
+                picks, best = cells[i]
+                x = picks[m]
+                row.append("✕" if not x else ("★ " if x is best else "") + f'{x["effort"]} {x["total"]}')
+            L.append(f"| {m[1]} | " + " | ".join(row) + " |")
+    return "\n".join(L) + "\n"
+
+
 def label(r):
     return "-" if not r else f'{r["model"]} {r["effort"]}'
 
@@ -204,6 +237,8 @@ def main():
         meta += f", 원천에 없음: {'·'.join(missing)}"
     profile = json.load(open(a.profile, encoding="utf-8")) if os.path.exists(a.profile) else None
     md = tables(rows, recommend(allrows, profile) if profile else None, meta)
+    if profile:
+        md += matrix(allrows, profile)
     os.makedirs(a.out, exist_ok=True)
     base = os.path.join(a.out, f"llm-scores-{today}" + ("-filtered" if a.models else ""))
     open(base + ".md", "w", encoding="utf-8").write(md)
