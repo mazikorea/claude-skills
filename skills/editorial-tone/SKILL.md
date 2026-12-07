@@ -34,6 +34,7 @@ description: 촬영 사진(아이폰·미러리스·RAW 등)을 AI 생성 없이
 ## 확정 상태
 - `filters/brick.json` = MAZI 01 Brick 확정(2026-11-14, 사용자 육안 선택. 기준점 재적합본보다 기존본이 나음).
 - `archive/pampa_v7.json` = 보류(저장 가치 낮음, 사용자 판단).
+- 외부 브랜드(Cottle) 레퍼런스 29장 심사(2026-12-07): 인물·피부 통과 7장(최소 8장 1장 부족), Brick 대비 피부 ΔE 5.4·밝은곳 4.2·그림자 2.9로 다른 톤 판정. 사용자 결정 = **기존 톤 유지**(새 필터 분리·교체 안 함). 같은 레퍼런스로 다시 묻지 않는다. 새 필터가 필요해지면 인물 사진 1장 이상 추가 후 `gate`부터.
 - `refsets/<필터>/` = 톤 비교 기준 레퍼런스(로컬 전용, 저작권상 저장소 제외). Brick은 고유 5장으로 충분조건 미달 → 추가 시 `gate --against brick`.
 - 첫 실행 전 `scripts/seg`가 없으면: `swiftc -O scripts/seg.swift -o scripts/seg` (macOS Vision 인물 분할, 픽셀 생성 없음).
 
