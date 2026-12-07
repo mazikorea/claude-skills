@@ -34,6 +34,7 @@ description: 촬영 사진(아이폰·미러리스·RAW 등)을 AI 생성 없이
 ## 확정 상태
 - `filters/brick.json` = MAZI 01 Brick 확정(2026-11-14, 사용자 육안 선택. 기준점 재적합본보다 기존본이 나음).
 - `archive/pampa_v7.json` = 보류(저장 가치 낮음, 사용자 판단).
+- `filters/neighbour.json` = MAZI 03 Neighbour 후보 v1(2026-12-07). 레퍼런스 = shopneighbour 에디토리얼 3곳(Nancy Hagen·Cottle·R19 MAN-TLE) 인물·피부 통과 24장(gate READY). 적합 대상 = 육안 선별 인물 RAW 13장(raw_test_src). 기준점 오차 52.3→7.8, 피부 Lab 레퍼런스(9.5,18.3,20.9) vs 결과(9.6,17.4,21.1). **사용자 육안 확정 대기**(밝기·gamma 0.8 하한 도달). 주의: gate는 피부색 비슷한 정물·색차트를 인물로 통과시키는 오판이 있어(raw.pixls.us 100개 중 통과 7장이 전부 비인물) 적합 대상은 반드시 육안 확인. `anchorfit.py`는 `retune` 모듈이 없어 단독 실행 불가(임시 shim으로 우회).
 - 외부 브랜드(Cottle) 레퍼런스 29장 심사(2026-12-07): 인물·피부 통과 7장(최소 8장 1장 부족), Brick 대비 피부 ΔE 5.4·밝은곳 4.2·그림자 2.9로 다른 톤 판정. 사용자 결정 = **기존 톤 유지**(새 필터 분리·교체 안 함). 같은 레퍼런스로 다시 묻지 않는다. 새 필터가 필요해지면 인물 사진 1장 이상 추가 후 `gate`부터.
 - `refsets/<필터>/` = 톤 비교 기준 레퍼런스(로컬 전용, 저작권상 저장소 제외). Brick은 고유 5장으로 충분조건 미달 → 추가 시 `gate --against brick`.
 - 첫 실행 전 `scripts/seg`가 없으면: `swiftc -O scripts/seg.swift -o scripts/seg` (macOS Vision 인물 분할, 픽셀 생성 없음).
