@@ -34,7 +34,12 @@ description: 촬영 사진(아이폰·미러리스·RAW 등)을 AI 생성 없이
 ## 확정 상태
 - `filters/brick.json` = MAZI 01 Brick 확정(2026-11-14, 사용자 육안 선택. 기준점 재적합본보다 기존본이 나음).
 - `archive/pampa_v7.json` = 보류(저장 가치 낮음, 사용자 판단).
-- `filters/neighbour.json` = MAZI 03 Neighbour 후보 v1(2026-12-07). 레퍼런스 = shopneighbour 에디토리얼 3곳(Nancy Hagen·Cottle·R19 MAN-TLE) 인물·피부 통과 24장(gate READY). 적합 대상 = 육안 선별 인물 RAW 13장(raw_test_src). 기준점 오차 52.3→7.8, 피부 Lab 레퍼런스(9.5,18.3,20.9) vs 결과(9.6,17.4,21.1). **사용자 육안 확정 대기**(밝기·gamma 0.8 하한 도달). 주의: gate는 피부색 비슷한 정물·색차트를 인물로 통과시키는 오판이 있어(raw.pixls.us 100개 중 통과 7장이 전부 비인물) 적합 대상은 반드시 육안 확인. `anchorfit.py`는 `retune` 모듈이 없어 단독 실행 불가(임시 shim으로 우회).
+- 링크별 후보 3종(2026-12-08, 사용자 지시: 링크 3곳은 톤이 서로 달라 **각각 따로** 필터화, 합치지 않음). 각 레퍼런스 = shopneighbour 에디토리얼 해당 글의 인물·피부 통과 사진, 적합 대상 = 육안 선별 인물 RAW 13장, 시험 = 적합에 안 쓴 새 RAW(pixls Play Raw). 전부 **사용자 육안 확정 대기**.
+  - `filters/nancy.json` MAZI 03 Nancy(Our Neighbours: Nancy Hagen, 레퍼런스 11장, 오차 69.0→14.5)
+  - `filters/cottle.json` MAZI 04 Cottle(Visiting Cottle, 레퍼런스 7장=최소 8장에 1장 부족, 오차 71.1→9.7)
+  - `filters/r19.json` MAZI 05 R19(R19 MAN-TLE, 레퍼런스 10장, 오차 166.3→86.8: 피부가 레퍼런스(a17·b23)만큼 따뜻·진하게 안 올라가 일부만 재현, 파라미터 범위 한계)
+  - 합쳐서 만든 `archive/neighbour_merged_v1.json`은 폐기(링크별로 톤이 달라 부적합).
+- 필터 이력: Brick=확정, Candidate=후보(육안 확정 대기), Pampa=보류(archive), Paloma=레퍼런스 1장 테스트본(2026-11-24 세션 70d015c5, 파일 미보존). 주의: gate는 피부색 비슷한 정물·색차트를 인물로 통과시키는 오판이 있어 적합·시험 대상은 반드시 육안 확인. `anchorfit.py`는 `retune` 모듈이 없어 단독 실행 불가(임시 shim으로 우회, SAFE 범위=Brick 주변).
 - 외부 브랜드(Cottle) 레퍼런스 29장 심사(2026-12-07): 인물·피부 통과 7장(최소 8장 1장 부족), Brick 대비 피부 ΔE 5.4·밝은곳 4.2·그림자 2.9로 다른 톤 판정. Cottle 단독 심사 때 사용자 답 = 기존 톤 유지(Brick 교체 안 함). 이후 사용자가 Cottle·Nancy Hagen·R19 MAN-TLE 3곳을 합쳐 **별도 필터 제작용 레퍼런스**로 지시(2026-12-07) → 위 Neighbour 후보로 진행. Brick은 그대로 유지. 레퍼런스는 필터를 만드는 용도일 뿐 보정 대상이 아니며, 보정 대상은 RAW.
 - `refsets/<필터>/` = 톤 비교 기준 레퍼런스(로컬 전용, 저작권상 저장소 제외). Brick은 고유 5장으로 충분조건 미달 → 추가 시 `gate --against brick`.
 - 첫 실행 전 `scripts/seg`가 없으면: `swiftc -O scripts/seg.swift -o scripts/seg` (macOS Vision 인물 분할, 픽셀 생성 없음).
