@@ -39,6 +39,7 @@ description: 촬영 사진(아이폰·미러리스·RAW 등)을 AI 생성 없이
   - `filters/cottle.json` MAZI 04 Cottle(Visiting Cottle, 레퍼런스 7장=최소 8장에 1장 부족, 오차 71.1→9.7)
   - `filters/r19.json` MAZI 05 R19(R19 MAN-TLE, 레퍼런스 10장, 오차 166.3→86.8: 피부가 레퍼런스(a17·b23)만큼 따뜻·진하게 안 올라가 일부만 재현, 파라미터 범위 한계)
   - 합쳐서 만든 `archive/neighbour_merged_v1.json`은 폐기(링크별로 톤이 달라 부적합).
+- **인물 RAW 시험 출처(2026-12-09)**: MIT-Adobe FiveK(data.csail.mit.edu/graphics/fivek, DNG 5,000장, 사진마다 Subject 태그 `person(s)` 1,341장, 연구용 라이선스=내부 시험만·재배포 금지·인용 필요). 개별 파일은 `img/dng/<이름>.dng`로 직접 받을 수 있고 미리보기는 `img/thmb_c/<이름>.jpg`. pixls Play Raw(discuss.pixls.us, 약 1,100글)는 인물 룩북 구도가 거의 없어(꽃·동물·풍경 위주) 시험용으로 부적합. 시험 세트 = FiveK 인물 32장(`~/Downloads/fivek/dng`), 비교 시트 `~/Downloads/필터비교_FiveK_인물32/`.
 - 필터 이력: Brick=확정, Candidate=후보(육안 확정 대기), Pampa=보류(archive), Paloma=레퍼런스 1장 테스트본(2026-11-24 세션 70d015c5, 파일 미보존). 주의: gate는 피부색 비슷한 정물·색차트를 인물로 통과시키는 오판이 있어 적합·시험 대상은 반드시 육안 확인. `anchorfit.py`는 `retune` 모듈이 없어 단독 실행 불가(임시 shim으로 우회, SAFE 범위=Brick 주변).
 - 외부 브랜드(Cottle) 레퍼런스 29장 심사(2026-12-07): 인물·피부 통과 7장(최소 8장 1장 부족), Brick 대비 피부 ΔE 5.4·밝은곳 4.2·그림자 2.9로 다른 톤 판정. Cottle 단독 심사 때 사용자 답 = 기존 톤 유지(Brick 교체 안 함). 이후 사용자가 Cottle·Nancy Hagen·R19 MAN-TLE 3곳을 합쳐 **별도 필터 제작용 레퍼런스**로 지시(2026-12-07) → 위 Neighbour 후보로 진행. Brick은 그대로 유지. 레퍼런스는 필터를 만드는 용도일 뿐 보정 대상이 아니며, 보정 대상은 RAW.
 - `refsets/<필터>/` = 톤 비교 기준 레퍼런스(로컬 전용, 저작권상 저장소 제외). Brick은 고유 5장으로 충분조건 미달 → 추가 시 `gate --against brick`.
