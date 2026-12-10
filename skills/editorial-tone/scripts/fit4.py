@@ -34,9 +34,14 @@ def load_raw_small(p, size=220):
 
 
 def prep():
+    import tempfile, refgate
     out = []
     for p in sorted(glob.glob(TRAIN + '*.dng')):
-        try: x = film2.normalize(load_raw_small(p)); out.append((os.path.basename(p), x))
+        try:
+            x = film2.normalize(load_raw_small(p))
+            t = tempfile.mktemp(suffix='.jpg'); Image.fromarray((x * 255 + .5).astype(np.uint8)).save(t)
+            pm = refgate.person_mask(t, (x.shape[1], x.shape[0])); os.remove(t)
+            out.append((os.path.basename(p), x, pm if pm is not None else np.zeros(x.shape[:2], bool)))
         except Exception as e: print('실패', p, e)
     pickle.dump(out, open(CACHE + '/prep.pkl', 'wb')); print('prep', len(out))
 
@@ -59,7 +64,7 @@ def features(P):
     f = {'qL': np.percentile(L, QL), 'qC': np.percentile(C, QC)}
     t = []
     for lo, hi in zip(ZE[:-1], ZE[1:]):
-        m = (L >= lo) & (L < hi) & (C < 22)
+        m = (L >= lo) & (L < hi) & (C < 10)
         t += [a[m].mean(), b[m].mean()] if m.sum() > 300 else [np.nan, np.nan]
     f['tint'] = np.array(t)
     d = (h[:, None] - film4.HC + 180) % 360 - 180; near = np.abs(d).argmin(1); dn = np.take_along_axis(d, near[:, None], 1)[:, 0]
@@ -86,30 +91,53 @@ def dist(f, r, detail=False):
     return (tot, det) if detail else tot
 
 
-def pool_of(xs):
-    return np.concatenate([sample(rgb2lab(x), seed=i + 3) for i, x in enumerate(xs)])
+def pool_of(xs, masks=None):
+    """(N,3) Lab. masks를 주면 (N,4): 4열 = 인물 마스크 안 피부색 픽셀 여부."""
+    out = []
+    for i, x in enumerate(xs):
+        lab = rgb2lab(x)
+        if masks is not None:
+            L, a, b = lab[..., 0], lab[..., 1], lab[..., 2]; C = np.hypot(a, b); h = np.degrees(np.arctan2(b, a)) % 360
+            sk = masks[i] & (C > 6) & (C < 50) & (h > 10) & (h < 85) & (L > 30) & (L < 88)
+            lab = np.concatenate([lab, sk[..., None].astype(np.float32)], -1)
+        f = lab.reshape(-1, lab.shape[-1]); n = NPX
+        if len(f) > n: f = f[np.random.default_rng(i + 3).choice(len(f), n, replace=False)]
+        out.append(f.astype(np.float32))
+    return np.concatenate(out)
 
 
 def make_loss(srcpool, rfeat, reg=0.6):
     keys = film4.KEYS; lo = np.array([film4.BOUNDS.get(k, (0, 1))[0] for k in keys]); hi = np.array([film4.BOUNDS[k][1] for k in keys])
     u0 = (np.array([film4.IDENT[k] for k in keys]) - lo) / (hi - lo)
     def to_p(u): return dict(zip(keys, lo + np.clip(u, 0, 1) * (hi - lo)))
-    Ls = srcpool[:, 0]
+    Ls = srcpool[:, 0]; Cs = np.hypot(srcpool[:, 1], srcpool[:, 2]); skin = srcpool[:, 3] > .5 if srcpool.shape[1] > 3 else np.zeros(len(srcpool), bool)
+    hs_ = np.degrees(np.arctan2(srcpool[:, 2], srcpool[:, 1])) % 360; neu = (Cs < 8) & (Ls > 40) & (Ls < 90)
     def render(p):
-        lab = film4.grade_lab(srcpool[:, None, :], p)[:, 0, :]
+        lab = film4.grade_lab(srcpool[:, None, :3], p)[:, 0, :]
         rt = rgb2lab(lab2rgb(lab[:, None, :]))[:, 0, :]
         return lab, rt
     def out_feat(p): return features(render(p)[1])
-    def penal(lab, rt):
+    def penal(lab, rt, p=None):
         """감도 보호: 검정 뭉개짐·하이라이트 날림·색 범위 초과·과보정(원본에서 너무 멀어짐)에 벌점."""
         crush = np.mean((Ls > 10) & (rt[:, 0] < 3)); clip = np.mean((rt[:, 0] > 97.5) & (Ls < 90))
         gam = np.mean(np.hypot(*(lab[:, 1:] - rt[:, 1:]).T) > 5)
         dl = np.mean(np.abs(rt[:, 0] - Ls) > 22)                        # 밝기가 22 넘게 바뀐 픽셀 비율
         shade = np.mean(rt[:, 0] < 2) - np.mean(Ls < 2)                  # 순검정 증가분
-        return 300 * crush + 300 * clip + 120 * gam + 25 * dl + 200 * max(shade, 0)
+        pen = 300 * crush + 300 * clip + 120 * gam + 25 * dl + 200 * max(shade, 0)
+        if skin.any():   # 피부: 색상 5° 이내, 채도 +20% 이내
+            ho = np.degrees(np.arctan2(rt[skin, 2], rt[skin, 1])) % 360; dh = np.abs((ho - hs_[skin] + 180) % 360 - 180)
+            cr = np.hypot(rt[skin, 1], rt[skin, 2]) / np.maximum(Cs[skin], 1)
+            pen += 4 * np.mean(np.maximum(dh - 5, 0) ** 2) + 60 * np.mean(np.maximum(cr - 1.2, 0) ** 2)
+        co = np.hypot(rt[neu, 1], rt[neu, 2]); pen += 1.5 * np.mean(np.maximum(co - 10, 0) ** 2)      # 중성 벽·옷에 색 물듦 제한
+        pen += 3 * max(np.mean(np.hypot(*(rt[:, 1:] - srcpool[:, 1:3]).T)) - 7, 0) ** 2 + 2 * max(np.mean(np.abs(rt[:, 0] - Ls)) - 9, 0) ** 2   # 전체 변화량
+        p1, p5 = np.percentile(rt[:, 0], [1, 5]); pen += 8 * max(8 - p1, 0) ** 2 + 5 * max(15 - p5, 0) ** 2   # 검정 바닥 유지
+        hc = Cs > 20
+        if hc.any(): pen += 80 * np.mean(np.maximum(np.hypot(rt[hc, 1], rt[hc, 2]) / Cs[hc] - 1.06, 0) ** 2)   # 진한 색 과포화 제한
+        if p is not None: pen += 50 * max(0.7 - np.mean([p[f's{i}'] for i in range(2, 6)]), 0) ** 2 * 100        # 중간톤 대비 하한(밋밋함 방지)
+        return pen
     def loss(u):
         p = to_p(u); lab, rt = render(p)
-        return dist(features(rt), rfeat) + penal(lab, rt) + reg * float(np.mean((np.clip(u, 0, 1) - u0) ** 2 / 0.04))
+        return dist(features(rt), rfeat) + penal(lab, rt, p) + reg * float(np.mean((np.clip(u, 0, 1) - u0) ** 2 / 0.04))
     return loss, to_p, u0, out_feat, render, penal
 
 
@@ -136,19 +164,18 @@ def cmaes(f, x0, sigma0=.18, iters=140, lam=22, seed=0, log=None):
 
 
 def fit_link(link, half=False, seed=0, iters=140):
-    srcs = [x for _, x in pickle.load(open(CACHE + '/prep.pkl', 'rb'))]
-    sp = pool_of(srcs)
+    D = pickle.load(open(CACHE + '/prep.pkl', 'rb')); sp = pool_of([d[1] for d in D], [d[2] for d in D])
     part = 0 if half else None
     rf = features(pool_of(ref_images(link, part)))
     loss, to_p, u0, out_feat, render, penal = make_loss(sp, rf)
-    base = dist(features(sp), rf)
+    base = dist(features(sp[:, :3]), rf)
     bv, bu = cmaes(loss, u0, iters=iters, seed=seed, log=True)
     p = to_p(bu); lab_, rt_ = render(p); fo = features(rt_)
-    res = dict(링크=link, 벌점=round(float(penal(lab_, rt_)), 2), 원본_오차=round(base, 2), 결과_오차=round(dist(fo, rf), 2), params={k: float(v) for k, v in p.items()})
+    res = dict(링크=link, 벌점=round(float(penal(lab_, rt_, p)), 2), 원본_오차=round(base, 2), 결과_오차=round(dist(fo, rf), 2), params={k: float(v) for k, v in p.items()})
     if half:   # 쓰지 않은 나머지 절반 레퍼런스에 대한 오차 = 일반화
         rb = features(pool_of(ref_images(link, 1)))
         res['시험절반_오차'] = round(dist(fo, rb), 2); res['절반끼리_바닥'] = round(dist(features(pool_of(ref_images(link, 0))), rb), 2)
-        res['시험절반_원본오차'] = round(dist(features(sp), rb), 2)
+        res['시험절반_원본오차'] = round(dist(features(sp[:, :3]), rb), 2)
     return res
 
 

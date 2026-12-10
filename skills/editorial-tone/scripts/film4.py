@@ -10,10 +10,10 @@ HC = np.array([40, 100, 150, 210, 270, 330], np.float32)         # 색상대 중
 KEYS = (['y0'] + [f's{i}' for i in range(8)] + ['sat', 'cs_sh', 'cs_hi']
         + [f'hs{i}' for i in range(6)] + [f'cb{i}' for i in range(6)]
         + ['sh_a', 'sh_b', 'md_a', 'md_b', 'hi_a', 'hi_b'])
-BOUNDS = dict(y0=(0, 8), sat=(0.7, 1.25), cs_sh=(0.7, 1.25), cs_hi=(0.7, 1.25),
+BOUNDS = dict(y0=(0, 22), sat=(0.7, 1.25), cs_sh=(0.7, 1.25), cs_hi=(0.7, 1.25),
               sh_a=(-8, 8), sh_b=(-10, 10), md_a=(-6, 6), md_b=(-8, 10), hi_a=(-6, 6), hi_b=(-8, 10))
 for i in range(8): BOUNDS[f's{i}'] = (0.6, 1.5) if i in (0, 1, 6, 7) else (0.5, 1.7)   # 양끝 구간은 기울기 ≥0.6: 검정 뭉개짐·하이라이트 날림 방지
-for i in range(6): BOUNDS[f'hs{i}'] = (-14, 14); BOUNDS[f'cb{i}'] = (0.6, 1.35)
+for i in range(6): BOUNDS[f'hs{i}'] = (-14, 14) if i else (-6, 6); BOUNDS[f'cb{i}'] = (0.6, 1.35) if i else (0.85, 1.2)   # 0번=주황(피부 대역)은 좁게
 IDENT = dict(y0=0, sat=1, cs_sh=1, cs_hi=1, sh_a=0, sh_b=0, md_a=0, md_b=0, hi_a=0, hi_b=0,
              **{f's{i}': 1.0 for i in range(8)}, **{f'hs{i}': 0.0 for i in range(6)}, **{f'cb{i}': 1.0 for i in range(6)})
 
