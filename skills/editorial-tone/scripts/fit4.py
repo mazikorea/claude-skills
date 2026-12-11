@@ -15,6 +15,7 @@ PREFIX = dict(nancy='our_', cottle='cottle_', r19='r19_')
 TRAIN = os.path.expanduser('~/Downloads/fivek/train/')
 CACHE = os.path.join(H, '..', 'work4'); os.makedirs(CACHE, exist_ok=True)
 NPX = int(os.environ.get('NPX', 7000))
+FL1 = float(os.environ.get('FL1', 8)); FL5 = float(os.environ.get('FL5', 15))
 QL = [1, 5, 10, 25, 50, 75, 90, 95, 99]; QC = [25, 50, 75, 90, 97]; ZE = [0, 20, 40, 60, 80, 101]
 
 
@@ -130,7 +131,7 @@ def make_loss(srcpool, rfeat, reg=0.6):
             pen += 4 * np.mean(np.maximum(dh - 5, 0) ** 2) + 60 * np.mean(np.maximum(cr - 1.2, 0) ** 2)
         co = np.hypot(rt[neu, 1], rt[neu, 2]); pen += 1.5 * np.mean(np.maximum(co - 10, 0) ** 2)      # 중성 벽·옷에 색 물듦 제한
         pen += 3 * max(np.mean(np.hypot(*(rt[:, 1:] - srcpool[:, 1:3]).T)) - 7, 0) ** 2 + 2 * max(np.mean(np.abs(rt[:, 0] - Ls)) - 9, 0) ** 2   # 전체 변화량
-        p1, p5 = np.percentile(rt[:, 0], [1, 5]); pen += 8 * max(8 - p1, 0) ** 2 + 5 * max(15 - p5, 0) ** 2   # 검정 바닥 유지
+        p1, p5 = np.percentile(rt[:, 0], [1, 5]); pen += 8 * max(FL1 - p1, 0) ** 2 + 5 * max(FL5 - p5, 0) ** 2   # 검정 바닥 유지
         hc = Cs > 20
         if hc.any(): pen += 80 * np.mean(np.maximum(np.hypot(rt[hc, 1], rt[hc, 2]) / Cs[hc] - 1.06, 0) ** 2)   # 진한 색 과포화 제한
         if p is not None: pen += 50 * max(0.7 - np.mean([p[f's{i}'] for i in range(2, 6)]), 0) ** 2 * 100        # 중간톤 대비 하한(밋밋함 방지)

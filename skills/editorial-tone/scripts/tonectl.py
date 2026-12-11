@@ -1,5 +1,6 @@
 """에디토리얼 톤 단일 실행기. LLM 판단 없이 동작(프로그램·Buddy·저가 모델 공용).
-  apply <필터명> <입력폴더|파일> <출력폴더> [--sheet]   확정 필터 적용(원본 해상도) + 비교본
+  apply <필터명> <입력폴더|파일> <출력폴더> [--sheet] [--strength 0~1]   확정 필터 적용(원본 해상도) + 비교본
+  multi <필터,필터,...> <입력폴더|파일> <출력폴더> [--strength 0~1]   여러 필터 한 번에 적용 + 비교 시트(현상 1회)
   gate  <레퍼런스폴더> [--against <필터명>]              레퍼런스 충분조건 심사 + 기존 톤과 차이
   list                                                    확정 필터 목록
 출력 마지막 줄 = JSON 상태(STATUS: READY/NOT_READY/DONE/NEEDS_USER)."""
@@ -13,23 +14,41 @@ EXT = ('.jpg', '.jpeg', '.png', '.heic', '.avif', '.tif', '.tiff', '.dng', '.raf
 def filters():
     return {json.load(open(f))['name'].split(' ', 2)[-1].lower(): json.load(open(f)) for f in glob.glob(FD + '/*.json')}
 
-def run_filter(f, x):
+def run_filter(f, x, strength=1.0):
     """필터 모델별 적용: film4(사진 묶음 톤 적합) / film3 / 기존 film2."""
     m = f.get('model')
-    if m == 'film4': return __import__('film4').apply(x, f['params'])
+    if m == 'film4': return __import__('film4').apply(x, f['params'], strength)
     if m == 'film3': return __import__('film3').apply(x, f['params'])
     return film2.film_arr(x, f['params'])
+
+def multi(names, src, out, strength=None):
+    """여러 필터를 한 번에: 사진 1장을 한 번만 현상해 필터별 결과 + 가로 비교 시트(원본|필터들). 강도 미지정 시 필터의 default_strength(없으면 1)."""
+    F = filters(); fs = [(n, F[n.lower()]) for n in names if n.lower() in F]
+    if not fs: return dict(STATUS='NEEDS_USER', 이유='확정/후보 필터 없음', 목록=list(F))
+    os.makedirs(out, exist_ok=True); done = []
+    for p in files_of(src):
+        rgb, exif = film2.load_any(p); x = film2.normalize(rgb); base = os.path.splitext(os.path.basename(p))[0]; cells = [('원본', x)]
+        for n, f in fs:
+            s = strength if strength is not None else f.get('default_strength', 1.0); y = run_filter(f, x, s); cells.append((f'{n} {s:g}', y))
+            Image.fromarray((y*255+.5).astype(np.uint8)).save(os.path.join(out, f'{base}_{n}.jpg'), quality=95, subsampling=0, icc_profile=film2.SRGB_BYTES, **({'exif': exif} if exif else {}))
+        from PIL import ImageDraw
+        t = [Image.fromarray((z*255+.5).astype(np.uint8)) for _, z in cells]
+        for i in t: i.thumbnail((900, 1200))
+        S = Image.new('RGB', (t[0].width*len(t), t[0].height+22), 'white'); d = ImageDraw.Draw(S)
+        for i, (im, (lab, _)) in enumerate(zip(t, cells)): S.paste(im, (i*t[0].width, 22)); d.text((i*t[0].width+4, 4), lab, fill='black')
+        S.save(os.path.join(out, f'비교_{base}.jpg'), quality=90); done.append(base)
+    return dict(STATUS='DONE', 처리=done, 출력=out)
 
 def files_of(p):
     if os.path.isfile(p): return [p]
     return sorted(f for f in glob.glob(p + '/*') if f.lower().endswith(EXT))
 
-def apply(name, src, out, sheet):
+def apply(name, src, out, sheet, strength=1.0):
     F = filters(); f = F.get(name.lower())
     if not f: return dict(STATUS='NEEDS_USER', 이유=f'확정 필터 없음: {name}', 목록=list(F))
     os.makedirs(out, exist_ok=True); done, thumbs = [], []
     for p in files_of(src):
-        rgb, exif = film2.load_any(p); x = film2.normalize(rgb); y = run_filter(f, x)
+        rgb, exif = film2.load_any(p); x = film2.normalize(rgb); y = run_filter(f, x, strength)
         o = os.path.join(out, os.path.splitext(os.path.basename(p))[0] + f'_{name}.jpg')
         Image.fromarray((y*255+.5).astype(np.uint8)).save(o, quality=95, subsampling=0, icc_profile=film2.SRGB_BYTES, **({'exif': exif} if exif else {}))
         # 화질 검수: 디테일(고주파) 일치도
@@ -59,6 +78,7 @@ def gate(ref, against):
 if __name__ == '__main__':
     a = sys.argv[1:]
     if not a or a[0] == 'list': res = dict(STATUS='DONE', 필터={k: v['status'] for k, v in filters().items()})
-    elif a[0] == 'apply': res = apply(a[1], a[2], a[3], '--sheet' in a)
+    elif a[0] == 'multi': res = multi(a[1].split(','), a[2], a[3], float(a[a.index('--strength')+1]) if '--strength' in a else None)
+    elif a[0] == 'apply': res = apply(a[1], a[2], a[3], '--sheet' in a, float(a[a.index('--strength')+1]) if '--strength' in a else 1.0)
     elif a[0] == 'gate': res = gate(a[1], a[a.index('--against')+1] if '--against' in a else None)
     print(json.dumps(res, ensure_ascii=False))
