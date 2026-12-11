@@ -8,10 +8,11 @@ out_dir, raw_dir, dst, names = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4
 bases = sorted({os.path.basename(f).rsplit('_', 1)[0] for f in glob.glob(out_dir + '/*_' + names[0] + '.jpg')})
 try: font = ImageFont.truetype('/System/Library/Fonts/AppleSDGothicNeo.ttc', 22)
 except Exception: font = None
+if len(sys.argv) > 6: bases = [b for b in bases if any(k in b for k in sys.argv[6].split(','))]
 rows = []
 for b in bases:
     raw = [f for f in glob.glob(raw_dir + '/' + b + '.*')][0]
-    x = film2.normalize(fit4.load_raw_small(raw, 1400)); cells = [Image.fromarray((x * 255 + .5).astype(np.uint8))]
+    x = film2.normalize(fit4.load_raw_small(raw, 1600)); cells = [Image.fromarray((x * 255 + .5).astype(np.uint8))]
     cells += [Image.open(f'{out_dir}/{b}_{n}.jpg').convert('RGB') for n in names]
     t = []
     for c in cells: c = c.copy(); c.thumbnail((W, int(W * 1.45))); t.append(c)

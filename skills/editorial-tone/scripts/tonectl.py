@@ -1,6 +1,6 @@
 """에디토리얼 톤 단일 실행기. LLM 판단 없이 동작(프로그램·Buddy·저가 모델 공용).
   apply <필터명> <입력폴더|파일> <출력폴더> [--sheet] [--strength 0~1]   확정 필터 적용(원본 해상도) + 비교본
-  multi <필터,필터,...> <입력폴더|파일> <출력폴더> [--strength 0~1]   여러 필터 한 번에 적용 + 비교 시트(현상 1회)
+  multi <필터,필터,...> <입력폴더|파일> <출력폴더> [--strength 0~1] [--size 픽셀]   여러 필터 한 번에 적용 + 비교 시트(현상 1회)
   gate  <레퍼런스폴더> [--against <필터명>]              레퍼런스 충분조건 심사 + 기존 톤과 차이
   list                                                    확정 필터 목록
 출력 마지막 줄 = JSON 상태(STATUS: READY/NOT_READY/DONE/NEEDS_USER)."""
@@ -21,13 +21,15 @@ def run_filter(f, x, strength=1.0):
     if m == 'film3': return __import__('film3').apply(x, f['params'])
     return film2.film_arr(x, f['params'])
 
-def multi(names, src, out, strength=None):
+def multi(names, src, out, strength=None, size=None):
     """여러 필터를 한 번에: 사진 1장을 한 번만 현상해 필터별 결과 + 가로 비교 시트(원본|필터들). 강도 미지정 시 필터의 default_strength(없으면 1)."""
     F = filters(); fs = [(n, F[n.lower()]) for n in names if n.lower() in F]
     if not fs: return dict(STATUS='NEEDS_USER', 이유='확정/후보 필터 없음', 목록=list(F))
     os.makedirs(out, exist_ok=True); done = []
     for p in files_of(src):
-        rgb, exif = film2.load_any(p); x = film2.normalize(rgb); base = os.path.splitext(os.path.basename(p))[0]; cells = [('원본', x)]
+        if size: import fit4; exif = None; x = film2.normalize(fit4.load_raw_small(p, size))   # 미리보기: 반해상도 현상(빠름)
+        else: rgb, exif = film2.load_any(p); x = film2.normalize(rgb)
+        base = os.path.splitext(os.path.basename(p))[0]; cells = [('원본', x)]
         for n, f in fs:
             s = strength if strength is not None else f.get('default_strength', 1.0); y = run_filter(f, x, s); cells.append((f'{n} {s:g}', y))
             Image.fromarray((y*255+.5).astype(np.uint8)).save(os.path.join(out, f'{base}_{n}.jpg'), quality=95, subsampling=0, icc_profile=film2.SRGB_BYTES, **({'exif': exif} if exif else {}))
@@ -78,7 +80,7 @@ def gate(ref, against):
 if __name__ == '__main__':
     a = sys.argv[1:]
     if not a or a[0] == 'list': res = dict(STATUS='DONE', 필터={k: v['status'] for k, v in filters().items()})
-    elif a[0] == 'multi': res = multi(a[1].split(','), a[2], a[3], float(a[a.index('--strength')+1]) if '--strength' in a else None)
+    elif a[0] == 'multi': res = multi(a[1].split(','), a[2], a[3], float(a[a.index('--strength')+1]) if '--strength' in a else None, int(a[a.index('--size')+1]) if '--size' in a else None)
     elif a[0] == 'apply': res = apply(a[1], a[2], a[3], '--sheet' in a, float(a[a.index('--strength')+1]) if '--strength' in a else 1.0)
     elif a[0] == 'gate': res = gate(a[1], a[a.index('--against')+1] if '--against' in a else None)
     print(json.dumps(res, ensure_ascii=False))
