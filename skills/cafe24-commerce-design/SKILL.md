@@ -20,6 +20,15 @@ Create the editable Figma design first, implement only in a cloned Cafe24 skin, 
 9. Test the clone against `references/qa-matrix.md`, and hand the clone to an independent read-only session using the `cafe24-skin-qa` skill (PASS/WARN/FAIL; never self-certify). Preserve order, payment, login, and Cafe24 modules unless the approved scope explicitly changes them.
 10. Show the preview and receive explicit approval before representative-skin switching or any live write.
 11. After release, re-read the live site, run smoke tests, and retain the previous skin as rollback.
+12. 배포 후 오류 0건 게이트 (2026-12-12 준선님 지시, 모든 라이브 쓰기 공통 — 작은 1줄 수정 포함):
+    - 라이브 반영이 끝나면 독립 세션이 `cafe24-skin-qa`의 `run_all.mjs --mode full`로 **직전 기준선** 대비 검수한다.
+    - 신규 이슈는 오늘 변경 기인 / 다른 요인 / 오탐으로 분류한다.
+    - **변경 기인 오류 0건**일 때만 완료다. 1건이라도 있으면 즉시 롤백한다.
+    - 통과하면 기존 기준선을 `baselines/<brand>.bak-<날짜>`로 백업한 뒤 `--mode baseline`으로 재저장한다. 그래야 다음 배포가 '직전'과 비교된다.
+13. Cafe24 서버는 스킨 소스 안의 `<head>` 리터럴마다(주석·JS 문자열 안 포함) 자기 head 블록(jet.js)을 끼워 넣는다.
+    - 삽입하는 JS·주석에 `<head>` `<body>` `<script>` `</script>` `<html>` 글자를 쓰지 않는다.
+    - 저장 전 게이트: 삽입 블록 안에 `<` 뒤 영문자·`/`·`!`·`?`가 0건, `{$`가 0건이어야 한다.
+    - 검증은 받은 HTML에 주입한 시험이 아니라, 카페24 서버를 거친 실제 라이브 응답(PC·모바일 UA 다회)으로 한다. (사고 R3.1-010)
 
 ## Non-negotiable boundaries
 
