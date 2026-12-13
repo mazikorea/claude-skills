@@ -14,9 +14,27 @@ N = dict(wb_strength=0.75, wb_gain_lim=(0.85, 1.18),   # 흰색 기준: 최대 7
          ev_target=50.0, ev_strength=0.6)               # 밝기: 중앙 밝기 L50 쪽으로 60% (밝게 최대 +0.6, 어둡게 최대 -0.4스톱)
 
 
+def develop_cr2_mac(src):
+    """CR2를 macOS 기본 현상(sips)으로 → sRGB float 0~1 배열. rawpy와 달리 렌즈 보정(주변부 어두움·왜곡)이 적용되고 카메라 화면비를 따른다."""
+    import subprocess, tempfile
+    with tempfile.TemporaryDirectory() as d:
+        t = os.path.join(d, 'raw.tif')
+        subprocess.run(['sips', '-s', 'format', 'tiff', src, '--out', t], check=True, capture_output=True)
+        im = Image.open(t); icc = im.info.get('icc_profile')
+        im = ImageOps.exif_transpose(im).convert('RGB')
+    if icc:
+        p = ImageCms.ImageCmsProfile(io.BytesIO(icc))
+        if 'sRGB' not in (ImageCms.getProfileDescription(p) or ''):
+            im = ImageCms.profileToProfile(im, p, SRGB, renderingIntent=1, outputMode='RGB')
+    return np.asarray(im, np.float32) / 255
+
+
 def load_any(src):
     """어떤 파일이든 → (sRGB float 0~1 배열, exif bytes|None)."""
     ext = os.path.splitext(src)[1].lower()
+    if ext == '.cr2' and sys.platform == 'darwin':
+        try: return develop_cr2_mac(src), None
+        except Exception as e: print(f'macOS 현상 실패, rawpy 사용(렌즈 보정 없음): {src} {e}', file=sys.stderr)
     if ext in RAW_EXT:
         import rawpy
         with rawpy.imread(src) as r:
