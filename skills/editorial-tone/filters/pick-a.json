@@ -1,0 +1,7 @@
+{
+ "name": "MAZI 06 Pick-A",
+ "status": "육안 선택용 후보(2026-12-11, 하이브리드 전환): nancy_s.json 그대로(v4)를 60% 강도: 변화 약하게. 준선님 선택 전까지 후보",
+ "model": "adapt2",
+ "look": "nancy.look2.json",
+ "default_strength": 0.6
+}

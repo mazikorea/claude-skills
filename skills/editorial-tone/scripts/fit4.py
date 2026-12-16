@@ -25,10 +25,13 @@ def sample(lab, n=None, seed=1):
     return f.astype(np.float32)
 
 
-def load_raw_small(p, size=220):
+def load_raw_small(p, size=220, full=False):
     import rawpy
+    if p.lower().endswith('.cr2'):   # CR2는 렌즈 보정이 들어가는 film2 경로 사용
+        im = Image.fromarray((film2.load_any(p)[0] * 255 + .5).astype(np.uint8)); im.thumbnail((size, size), Image.LANCZOS)
+        return np.asarray(im, np.float32) / 255
     with rawpy.imread(p) as r:
-        a = r.postprocess(use_camera_wb=True, no_auto_bright=True, output_bps=16, half_size=True,
+        a = r.postprocess(use_camera_wb=True, no_auto_bright=True, output_bps=16, half_size=not full,
                           output_color=rawpy.ColorSpace.sRGB, gamma=(2.4, 12.92))
     im = Image.fromarray((a / 257).astype(np.uint8)); im.thumbnail((size, size), Image.LANCZOS)
     return np.asarray(im, np.float32) / 255

@@ -55,9 +55,20 @@ for (const url of urls) {
   if (navStatus && navStatus >= 400) add('FAIL', 'http-status', `페이지 응답 ${navStatus}`);
 
   const html = await page.content().catch(() => '');
+  const botHit = /veritas-hub\.cafe24\.com\/challenge/i.test(page.url()) || (/veritas-hub/i.test(html) && /challenge/i.test(html.slice(0, 4000)));
   const name = slug(url) + '__' + (vpName === 'pc' || vpName === 'mobile' ? vpName : vpName.replace(/\W/g, ''));
   fs.writeFileSync(path.join(outDir, name + '.html'), html);
   if (opt.shot) await page.screenshot({ path: path.join(outDir, name + '.png'), fullPage: false }).catch(() => {});
+
+  if (botHit) { // 봇 확인 페이지가 응답 → 스킨 페이지를 못 봤으므로 이하 검사 생략, '판정불가'로 분리(우회 안 함)
+    add('UNDECIDABLE', 'bot-challenge', '카페24 봇 확인 페이지(veritas-hub)가 대신 응답함. 이 페이지·뷰포트는 판정불가(PASS도 FAIL도 아님). 다른 UA·시간대 재시도 또는 사람 확인 필요, 챌린지 우회 금지');
+    const rb = { url, viewport: vpName, verdict: 'UNDECIDABLE', navStatus, title: null, dom: { mods: {} }, html: name + '.html', findings };
+    fs.writeFileSync(path.join(outDir, name + '.json'), JSON.stringify(rb, null, 2));
+    results.push(rb);
+    console.log(`\n== UNDECIDABLE  ${url}  [${vpName}]  봇 확인 페이지 응답`);
+    await ctx.close();
+    continue;
+  }
 
   // 치환 잔존: 보이는 텍스트·속성(FAIL) / script·style 내부(WARN)
   const leak = await page.evaluate(() => {
@@ -133,8 +144,8 @@ for (const url of urls) {
 }
 await browser.close();
 
-const order = { FAIL: 2, WARN: 1, PASS: 0 };
+const order = { FAIL: 3, UNDECIDABLE: 2, WARN: 1, PASS: 0 };
 const overall = results.reduce((a, r) => (order[r.verdict] > order[a] ? r.verdict : a), 'PASS');
 fs.writeFileSync(path.join(outDir, 'summary.json'), JSON.stringify({ step: 3, verdict: overall, results: results.map((r) => ({ url: r.url, viewport: r.viewport, verdict: r.verdict, findings: r.findings })) }, null, 2));
 console.log(`\n[단계3 렌더 검사] ${overall}  (${results.length}개 URL)  결과폴더: ${outDir}`);
-process.exit(overall === 'FAIL' ? 1 : 0);
+process.exit(overall === 'FAIL' ? 1 : overall === 'UNDECIDABLE' ? 3 : 0);

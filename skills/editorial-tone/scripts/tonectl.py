@@ -12,12 +12,26 @@ FD = os.path.join(H, '..', 'filters')
 EXT = ('.jpg', '.jpeg', '.png', '.heic', '.avif', '.tif', '.tiff', '.dng', '.raf', '.cr2', '.cr3', '.nef', '.arw')
 
 def filters():
-    return {json.load(open(f))['name'].split(' ', 2)[-1].lower(): json.load(open(f)) for f in glob.glob(FD + '/*.json')}
+    return {json.load(open(f))['name'].split(' ', 2)[-1].lower(): json.load(open(f)) for f in glob.glob(FD + '/*.json') if '.look' not in os.path.basename(f)}
 
-def run_filter(f, x, strength=1.0):
+def person_mask_for(x):
+    """사람 영역 마스크(0~1, 가장자리 부드럽게). Vision 분할 사용, 실패 시 None(피부 보정 생략)."""
+    try:
+        import refgate, tempfile
+        from PIL import ImageFilter
+        s = Image.fromarray((x*255+.5).astype(np.uint8)); s.thumbnail((900, 900)); t = tempfile.mktemp(suffix='.jpg'); s.save(t)
+        m = refgate.person_mask(t, s.size); os.remove(t)
+        if m is None: return None
+        im = Image.fromarray((m*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3)).resize((x.shape[1], x.shape[0]), Image.BILINEAR)
+        return np.asarray(im, np.float32) / 255
+    except Exception: return None
+
+def run_filter(f, x, strength=1.0, pmask=None):
     """필터 모델별 적용: film4(사진 묶음 톤 적합) / film3 / 기존 film2."""
     m = f.get('model')
-    if m == 'film4': return __import__('film4').apply(x, f['params'], strength)
+    if m == 'film4': return __import__('film4').apply(x, f['params'], strength, True, pmask, f.get('skin'))
+    if m == 'adapt2': return __import__('adapt2').apply(x, json.load(open(os.path.join(FD, f['look']))), strength, pmask, tune=f.get('tune'))   # 상황별 종합(adapt2): 레퍼런스를 상황 묶음으로 읽고 사진 상황을 판별
+    if m == 'adapt': return __import__('adapt').apply(x, json.load(open(os.path.join(FD, f['look']))), strength, pmask)   # 적응형: 사진마다 상태를 재서 레퍼런스 부위별 목표로
     if m == 'film3': return __import__('film3').apply(x, f['params'])
     return film2.film_arr(x, f['params'])
 
@@ -27,11 +41,12 @@ def multi(names, src, out, strength=None, size=None):
     if not fs: return dict(STATUS='NEEDS_USER', 이유='확정/후보 필터 없음', 목록=list(F))
     os.makedirs(out, exist_ok=True); done = []
     for p in files_of(src):
-        if size: import fit4; exif = None; x = film2.normalize(fit4.load_raw_small(p, size))   # 미리보기: 반해상도 현상(빠름)
+        if size: import fit4; exif = None; x = film2.normalize(fit4.load_raw_small(p, size, full=size > 2800))   # 미리보기: 반해상도 현상(빠름)
         else: rgb, exif = film2.load_any(p); x = film2.normalize(rgb)
-        base = os.path.splitext(os.path.basename(p))[0]; cells = [('원본', x)]
+        base = os.path.splitext(os.path.basename(p))[0]; cells = [('원본', x)]; pm = person_mask_for(x)
+        if size: Image.fromarray((x*255+.5).astype(np.uint8)).save(os.path.join(out, f'{base}_원본.jpg'), quality=95, subsampling=0)
         for n, f in fs:
-            s = strength if strength is not None else f.get('default_strength', 1.0); y = run_filter(f, x, s); cells.append((f'{n} {s:g}', y))
+            s = strength if strength is not None else f.get('default_strength', 1.0); y = run_filter(f, x, s, pm); cells.append((f'{n} {s:g}', y))
             Image.fromarray((y*255+.5).astype(np.uint8)).save(os.path.join(out, f'{base}_{n}.jpg'), quality=95, subsampling=0, icc_profile=film2.SRGB_BYTES, **({'exif': exif} if exif else {}))
         from PIL import ImageDraw
         t = [Image.fromarray((z*255+.5).astype(np.uint8)) for _, z in cells]
@@ -50,7 +65,7 @@ def apply(name, src, out, sheet, strength=1.0):
     if not f: return dict(STATUS='NEEDS_USER', 이유=f'확정 필터 없음: {name}', 목록=list(F))
     os.makedirs(out, exist_ok=True); done, thumbs = [], []
     for p in files_of(src):
-        rgb, exif = film2.load_any(p); x = film2.normalize(rgb); y = run_filter(f, x, strength)
+        rgb, exif = film2.load_any(p); x = film2.normalize(rgb); y = run_filter(f, x, strength, person_mask_for(x) if f.get('skin') else None)
         o = os.path.join(out, os.path.splitext(os.path.basename(p))[0] + f'_{name}.jpg')
         Image.fromarray((y*255+.5).astype(np.uint8)).save(o, quality=95, subsampling=0, icc_profile=film2.SRGB_BYTES, **({'exif': exif} if exif else {}))
         # 화질 검수: 디테일(고주파) 일치도

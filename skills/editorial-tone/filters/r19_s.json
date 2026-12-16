@@ -1,0 +1,12 @@
+{
+ "name": "MAZI 05 R19-S",
+ "status": "상황별 종합 시험본 v0(2026-12-11, 레퍼런스를 상황 묶음으로 읽고 사진 상황 판별, 육안 확정 대기)",
+ "model": "adapt2",
+ "look": "r19.look2.json",
+ "default_strength": 1.0,
+ "user_review_20261211": {
+  "판정": "부분 지적",
+  "사유": "11581: 색이 뜸(safari·12818은 지적 없음)",
+  "본 사진": "safari-10114893, GallerySummer12818, GallerySummer11581"
+ }
+}

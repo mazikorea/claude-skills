@@ -1,0 +1,12 @@
+{
+ "name": "MAZI 04 Cottle-A",
+ "status": "탈락(2026-12-11 준선님 육안) — safari: 전부 별로 / 11581: 명암이 너무 짙음 | 이전: 적응형 시험본 v0(2026-12-11, 레퍼런스 부위별 목표를 사진 상태에 맞춰 이동, 육안 확정 대기)",
+ "model": "adapt",
+ "look": "cottle.look.json",
+ "default_strength": 1.0,
+ "user_review_20261211": {
+  "판정": "탈락",
+  "사유": "safari: 전부 별로 / 11581: 명암이 너무 짙음",
+  "본 사진": "safari-10114893, GallerySummer12818, GallerySummer11581"
+ }
+}
