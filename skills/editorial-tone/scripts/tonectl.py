@@ -29,6 +29,9 @@ def person_mask_for(x):
 def run_filter(f, x, strength=1.0, pmask=None):
     """필터 모델별 적용: film4(사진 묶음 톤 적합) / film3 / 기존 film2."""
     m = f.get('model')
+    if m == 'filmfx':   # 다른 필터(base) 결과 위에 필름 질감 효과(filmfx)를 얹는다. strength는 효과량 배율
+        b = filters()[f['base'].lower()]
+        return __import__('filmfx').apply(run_filter(b, x, 1.0, pmask), f.get('params'), strength)
     if m == 'film4': return __import__('film4').apply(x, f['params'], strength, True, pmask, f.get('skin'))
     if m == 'adapt2': return __import__('adapt2').apply(x, json.load(open(os.path.join(FD, f['look']))), strength, pmask, tune=f.get('tune'))   # 상황별 종합(adapt2): 레퍼런스를 상황 묶음으로 읽고 사진 상황을 판별
     if m == 'adapt': return __import__('adapt').apply(x, json.load(open(os.path.join(FD, f['look']))), strength, pmask)   # 적응형: 사진마다 상태를 재서 레퍼런스 부위별 목표로

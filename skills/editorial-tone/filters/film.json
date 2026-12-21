@@ -1,0 +1,14 @@
+{
+ "name": "MAZI 07 Film",
+ "status": "후보(2026-12-21, 육안 확정 대기) — Brick 톤 + 필름 질감(빛 번짐·매트 검정·작은 입자). 흐림 없음",
+ "model": "filmfx",
+ "base": "brick",
+ "params": {
+  "black": 0.015,
+  "white": 0.98,
+  "hal": 0.55,
+  "soft": 0.0,
+  "grain": 0.011,
+  "gsize": 9000
+ }
+}
