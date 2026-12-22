@@ -9,7 +9,7 @@ description: |
 
 정본은 운영 서버 에이전트의 `search-visibility` 스킬이다. 작업 전에 운영 서버(접속 별칭은 비공개 전역 지침 참조)에서 아래를 먼저 읽는다.
 - `~/.hermes/skills/claude-import/research/search-visibility/SKILL.md` §0 (목적·결과 지표·노출 레버·승인 3분류)
-- 같은 폴더 `references/geo-recursive-improvement-loop.md` (정기 루프), `references/ai-visibility-query-bank.md` (고정 질문)
+- 맥미니 `~/.hermes/skills/claude-import/research/search-visibility/references/geo-recursive-improvement-loop.md` (정기 루프), 맥미니 `~/.hermes/skills/claude-import/research/search-visibility/references/ai-visibility-query-bank.md` (고정 질문)
 - 최신 상태: `~/.hermes/ops/seo-geo-weekly-backlog.md`, `~/.hermes/ops/seo-geo/monthly/`
 
 ## 요약 원칙
