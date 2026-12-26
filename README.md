@@ -14,7 +14,9 @@ Claude에게 특정 업무를 시킬 때, 매번 길게 설명하지 않아도 *
 
 ---
 
-## 스킬 목록 (11개)
+## 스킬 목록 (27개)
+
+`.md` 파일 하나로 된 스킬과, `SKILL.md`가 든 폴더로 된 스킬이 있습니다.
 
 ### 1. 사업 타당성 검증 (`business-analysis.md`)
 - **언제 쓰나**: "이거 해볼만할까?", "사업성 있을까?", "ROI 나올까?", 외부 제안서 검토
@@ -62,11 +64,7 @@ Claude에게 특정 업무를 시킬 때, 매번 길게 설명하지 않아도 *
   - "구글에서 '미니멀 가방 브랜드'로 검색되게 하려면?"
   - "스키마 마크업 코드 만들어줘"
 
-### 7. GEO 최적화 (`geo-optimization.md`)
-- **언제 쓰나**: search-visibility와 유사 (AI 검색 최적화 특화 버전)
-- **참고**: search-visibility.md가 최신 통합 버전. 이 파일은 이전 버전으로 참고용
-
-### 8. 제품/서비스 추천 (`product-recommendation.md`)
+### 7. 제품/서비스 추천 (`product-recommendation.md`)
 - **언제 쓰나**: 뭔가를 사거나 고를 때 (노트북, AI 도구, 구독 서비스, 장비 등)
 - **뭘 해주나**: 웹 검색으로 현재가 확인 → 비교표 → 최종 1개 추천
 - **활용 예시**:
@@ -74,7 +72,7 @@ Claude에게 특정 업무를 시킬 때, 매번 길게 설명하지 않아도 *
   - "노트북 뭐가 좋을까? 예산 200만원"
   - "Make vs Zapier 비교해줘"
 
-### 9. 여행/맛집 리서치 (`travel-food-research.md`)
+### 8. 여행/맛집 리서치 (`travel-food-research.md`)
 - **언제 쓰나**: 맛집, 카페, 여행지, 숙소 추천
 - **뭘 해주나**: 웹 검색 필수 → 영업시간/가격/평점/주차 확인 → 스코어링 비교표 → 미슐랭/블루리본 표기
 - **활용 예시**:
@@ -82,20 +80,35 @@ Claude에게 특정 업무를 시킬 때, 매번 길게 설명하지 않아도 *
   - "부모님이랑 속초 여행 코스 짜줘"
   - "강남역 근처 이탈리안 맛집"
 
-### 10. 종합 검토/팩트체크 (`fact-check-quality.md`)
-- **언제 쓰나**: Claude 답변의 정확성 검증, 보고서 제출 전 품질 체크
-- **뭘 해주나**: 8개 영역 체크 (사실정확성, 숫자일관성, 논리구조, 편향, 실행가능성, 최신성, 코드검증, 추천검증)
-- **활용 예시**:
-  - "이거 팩트체크해줘"
-  - "이 분석 맞는지 검증해줘"
-  - "출처 확인해줘"
-
-### 11. 문서 서식 (`document-formatting.md`)
+### 9. 문서 서식 (`document-formatting.md`)
 - **언제 쓰나**: 엑셀, 워드, PPT, PDF 등 문서 파일 생성 시
 - **뭘 해주나**: 회색 계열 컬러, 맑은 고딕/Arial, 왼쪽 정렬, 눈금선 숨김 등 서식 통일
 - **활용 예시**:
   - "이 데이터 엑셀로 정리해줘"
   - "보고서 PPT로 만들어줘"
+
+### 그 밖의 스킬
+
+| 스킬 | 언제 쓰나 |
+|---|---|
+| `survey.md` | 고객 설문을 답을 유도하지 않게 설계할 때 |
+| `reels-production.md` | 릴스를 기획·제작하고 발행 전에 검수할 때 |
+| `29cm-partner-admin-operations` | 29CM 파트너센터에서 상품 조회·수정·검수요청을 할 때 |
+| `cafe24-commerce-design` | 카페24 쇼핑몰 화면을 디자인·수정·배포할 때 |
+| `cafe24-skin-qa` | 카페24 스킨을 배포하기 전에 읽기 전용으로 검수할 때 |
+| `ai-tell-review` | 화면에서 "AI가 만든 티"를 찾을 때 |
+| `editorial-tone` | 촬영 사진을 정해진 필름 톤으로 보정할 때 |
+| `crowdfunding-product-research` | 해외 크라우드펀딩 제품에서 상품 아이디어를 찾을 때 |
+| `korea-stay-lowest-price` | 국내 숙소를 최종 결제가 기준으로 비교할 때 |
+| `llm-model-selector` | AI 모델과 추론 등급을 비교하거나 고를 때 |
+| `aside-browser` | 브라우저 작업에 Aside를 쓸 때 (시작 안내) |
+| `local-browser-handoff` | 이미 로그인된 브라우저가 필요하거나 화면에 페이지를 띄울 때 |
+| `blocked-page-recovery` | 막혀서 안 열리는 웹페이지의 사본을 찾을 때 |
+| `domain-intel` | 도메인의 공개 정보(인증서, WHOIS, DNS)를 조회할 때 |
+| `design-md` | 디자인 규칙 파일(DESIGN.md)을 만들거나 검사할 때 |
+| `figma-design-system-inventory` | 피그마 디자인 시스템 전체 목록을 뽑을 때 |
+| `figma-export-tokens` | 피그마 변수를 코드용 파일로 내보낼 때 |
+| `figma-lint-design` | 피그마 화면의 접근성과 디자인 품질을 점검할 때 |
 
 ---
 
@@ -115,10 +128,10 @@ cd %USERPROFILE% && git clone https://github.com/mazikorea/claude-skills.git
 **방법 A: 복사 (간단)**
 ```bash
 # Mac
-cp ~/claude-skills/skills/*.md ~/.claude/skills/
+cp -R ~/claude-skills/skills/* ~/.claude/skills/
 
 # Windows (Git Bash)
-cp ~/claude-skills/skills/*.md ~/.claude/skills/
+cp -R ~/claude-skills/skills/* ~/.claude/skills/
 ```
 
 **방법 B: 심볼릭 링크 (자동 동기화, 권장)**
@@ -165,7 +178,7 @@ Claude Code가 아닌 **claude.ai 웹**에서도 스킬을 활용할 수 있음:
 A: 네. 본인 업무에 맞게 수정 가능. 수정 후 커밋+푸시하면 팀 전체에 반영됨.
 
 **Q: 새 스킬을 추가하고 싶어요**
-A: `skills/` 폴더에 `.md` 파일 추가. 상단에 name, description, type을 frontmatter로 작성.
+A: `skills/` 폴더에 `.md` 파일(또는 `SKILL.md`가 든 폴더) 추가. 상단에 name, description, type을 frontmatter로 작성.
 
 **Q: 맥이랑 윈도우에서 스킬이 달라질 수 있나요?**
 A: 이 GitHub 저장소를 양쪽에서 pull하면 항상 동일하게 유지됨. 심볼릭 링크 방식 권장.
