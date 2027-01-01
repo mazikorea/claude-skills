@@ -41,3 +41,8 @@ skills/editorial-tone/work7/
 
 # 2026-12-31 마지 브랜드 디자인 판단 기준(내부 결정·로컬 경로 포함) - 퍼블릭 레포 제외
 skills/mazi-brand-design/
+
+# 2027-01-01 다른 앱이 설치한 스킬의 로컬 심링크·수정 전 사본 - 퍼블릭 레포 제외
+skills/orca-cli
+skills/orchestration
+*.bak-*
