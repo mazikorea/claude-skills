@@ -46,3 +46,6 @@ skills/mazi-brand-design/
 skills/orca-cli
 skills/orchestration
 *.bak-*
+
+# 2027-01-01 룹 스킬(내부 업무 사례·교훈 포함) - 퍼블릭 레포 제외
+skills/loop-improve/
