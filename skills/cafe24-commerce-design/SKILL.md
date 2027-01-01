@@ -28,6 +28,7 @@ Create the editable Figma design first, implement only in a cloned Cafe24 skin, 
 13. Cafe24 서버는 스킨 소스 안의 `<head>` 리터럴마다(주석·JS 문자열 안 포함) 자기 head 블록(jet.js)을 끼워 넣는다.
     - 삽입하는 JS·주석에 `<head>` `<body>` `<script>` `</script>` `<html>` 글자를 쓰지 않는다.
     - 저장 전 게이트: 삽입 블록 안에 `<` 뒤 영문자·`/`·`!`·`?`가 0건, `{$`가 0건이어야 한다.
+    - 위 게이트는 눈으로 보지 말고 `scripts/check_insert_tags.py`로 돌린다. 스킨 파일을 저장하는 모든 경로(편집기·FTP·스크립트)에서 PASS 영수증이 없으면 저장하지 않는다. 명령과 순서는 `references/safety-release-workflow.md`의 "Insert-tag gate"를 따른다.
     - 검증은 받은 HTML에 주입한 시험이 아니라, 카페24 서버를 거친 실제 라이브 응답(PC·모바일 UA 다회)으로 한다. (사고 R3.1-010)
 
 ## Non-negotiable boundaries
