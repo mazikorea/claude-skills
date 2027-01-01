@@ -6,7 +6,8 @@
 //        [--base-dir <원본 스킨 폴더> --target-dir <수정 스킨 폴더>]   단계 2 정적 diff(있으면 실행)
 //        [--delay ms] [--out dir] [--runs N] [--stages 6,7]   일부 단계만 재실행(baseline 모드에선 해당 단계 기록만 교체)
 // 모드: quick = 단계 2(폴더 줄 때)·3·4 / full = 2~10 + 종합 리포트 / baseline = 현재 상태를 baselines/<brand>/ 에 저장(수정 전 기준선) + existing-issues.json
-// 종료코드: 0 = 신규 FAIL 없음(기존 문제는 따로 표시), 1 = 신규 FAIL 있음, 2 = 사용법 오류
+// 종료코드: 0 = 신규 FAIL 없음(기존 문제는 따로 표시), 1 = 신규 FAIL 있음, 2 = 사용법 오류, 3 = 봇 확인 화면이 나와 중단(Aside 화면 점검 필요)
+// 봇 확인 화면이 한 번 나오면 남은 페이지·단계를 돌리지 않고 멈추며, 사람이 볼 주소를 run-summary.json 의 asideCheck 에 남긴다. 우회·재시도 안 함. 이때 baseline 모드는 기존 문제 기록을 저장하지 않는다.
 // 기준선·브랜드 설정은 공개 저장소에 올리지 않음(.gitignore). 로그인·쓰기·결제·장바구니 담기 없음, 요청 사이 --delay(기본 2.5초) 대기.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -83,6 +84,7 @@ function baselineVisual(page, vp) {
 }
 
 console.log(`\n### ${cfg.label} [${mode}] 대상 ${origin}  페이지 ${pages.map((p) => p.key).join(',')}  (요청 간격 ${delay}ms)\n`);
+let asideCheck = null; // 봇 확인 화면으로 멈췄을 때 화면으로 확인할 주소 목록
 const undecidable = []; // 봇 확인 페이지(veritas-hub)가 응답한 페이지·뷰포트: PASS/FAIL 집계에서 분리
 const stepResults = {}; // step -> [{page, vp, target, verdict, findings}]
 const push = (step, page, vp, sum) => { (stepResults[step] ||= []).push(...(sum?.results || []).map((r) => ({ page: page.key, vp, target: r.url || r.target || r.name || '', verdict: r.verdict, findings: Array.isArray(r.findings) ? r.findings : [] }))); };
@@ -100,17 +102,18 @@ if (doStage2) {
   log.push({ step: 2, label: '정적 diff', verdict: j.verdict, out });
 }
 
-for (const page of pages) {
+pageLoop: for (const page of pages) {
   const st = stagesOf(page); const url = urlOf(page);
   console.log(`\n[${page.key}] ${redact(url)}`);
-  let pageUndec = false; // 봇 확인 페이지가 한 번이라도 응답하면 이 페이지의 페이지 단위 단계(5·6·8·10)도 챌린지 화면을 재는 것이므로 건너뜀
   for (const vp of vps) {
     const vpArg = vp === 'mobile' ? 'mobile' : 'pc';
     if (wantStages.has('3') && st.has('3')) {
       const args = ['render_check.mjs', '--url', url, '--viewport', vpArg];
       if (mode !== 'baseline') { const b = baselineRender(page, vp); if (b) args.push('--baseline', b); }
       const r = run(3, `렌더 ${page.key}/${vp}`, args, `${page.key}__${vp}`); push(3, page, vp, r.sum);
-      if (r.sum?.verdict === 'UNDECIDABLE') { undecidable.push({ page: page.key, vp, url: redact(url) }); console.log(`  -> 봇 확인 페이지 응답: ${page.key}/${vp} 판정불가, 이 페이지·뷰포트의 나머지 단계 생략(우회 안 함)`); pageUndec = true; continue; }
+      if (r.sum?.verdict === 'UNDECIDABLE') { undecidable.push({ page: page.key, vp, url: redact(url) }); console.log(`  -> 봇 확인 페이지 응답: ${page.key}/${vp} 판정불가, 여기서 검수를 멈춤(우회·재시도 안 함)`);
+        const all = pages.flatMap((p) => vps.map((v) => ({ page: p.key, vp: v, url: urlOf(p) })));
+        asideCheck = all.slice(all.findIndex((x) => x.page === page.key && x.vp === vp)); break pageLoop; }
       if (mode === 'baseline') { // 기준 DOM 저장
         const jf = fs.readdirSync(r.out).find((x) => x.endsWith('.json') && x !== 'summary.json');
         if (jf) { fs.mkdirSync(path.join(bdir, 'render'), { recursive: true }); fs.copyFileSync(path.join(r.out, jf), path.join(bdir, 'render', `${page.key}__${vp}.json`)); }
@@ -143,7 +146,6 @@ for (const page of pages) {
       const r = run(9, `시각 ${page.key}/${vp}`, args, `${page.key}__${vp}`); push(9, page, vp, r.sum);
     }
   }
-  if (pageUndec) { console.log(`  -> ${page.key}: 봇 확인 페이지 응답으로 페이지 단위 단계(5·6·8·10)도 판정불가, 건너뜀`); continue; }
   if (wantStages.has('5') && st.has('5')) {
     const m = (mode === 'full' ? cfg.matrix?.full : cfg.matrix?.quick) || cfg.matrix?.quick;
     const r = run(5, `반응형 ${page.key}`, ['responsive_matrix.mjs', '--url', url, '--viewports', m.viewports, '--browsers', m.browsers], page.key); push(5, page, 'matrix', r.sum);
@@ -158,7 +160,7 @@ for (const page of pages) {
     const r = run(10, `링크 ${page.key}`, ['link_check.mjs', '--url', url], page.key); push(10, page, '-', r.sum);
   }
 }
-if (wantStages.has('6') && cfg.flows) {
+if (!asideCheck && wantStages.has('6') && cfg.flows) {
   const fp = path.join(root, cfg.flows);
   if (fs.existsSync(fp)) {
     const fl = JSON.parse(fs.readFileSync(fp, 'utf8')); fl.base = origin;
@@ -174,7 +176,7 @@ const flat = [];
 for (const [step, arr] of Object.entries(stepResults)) for (const e of arr) for (const f of e.findings) if (f.level === 'FAIL' || f.level === 'WARN') flat.push({ step, page: e.page, vp: e.vp, target: redact(e.target), level: f.level, rule: f.rule, detail: String(f.detail).slice(0, 300), key: fkey(step, e, f) });
 const exPath = path.join(bdir, 'existing-issues.json');
 let existing = new Set();
-if (mode === 'baseline') {
+if (mode === 'baseline' && !asideCheck) {
   fs.mkdirSync(bdir, { recursive: true });
   let keep = []; // --stages 로 일부만 재저장할 때는 다른 단계의 기존 기록 유지
   if ((stagesOpt || only) && fs.existsSync(exPath)) keep = JSON.parse(fs.readFileSync(exPath, 'utf8')).issues.filter((i) => !((!stagesOpt || stagesOpt.includes(String(i.step))) && (!only || only.has(i.page) || (i.page === 'flows' && wantStages.has('6')))));
@@ -192,15 +194,16 @@ const merged = {};
 for (const [step, arr] of Object.entries(stepResults)) { const f = path.join(runDir, `step${step}.json`); const v = arr.some((e) => e.verdict === 'FAIL') ? 'FAIL' : arr.some((e) => e.verdict === 'WARN' || e.verdict === 'UNDECIDABLE') ? 'WARN' : 'PASS'; /* 판정불가는 report.mjs 에서 PASS로 보이지 않게 WARN으로 전달 */ fs.writeFileSync(f, JSON.stringify({ step, verdict: v, results: arr })); merged[step] = f; }
 if (mode === 'full') {
   const a = [path.join(here, 'report.mjs')]; for (const [s, f] of Object.entries(merged)) a.push(`--step${s}`, s === '2' && step2Json ? step2Json : f);
-  a.push('--target', `${brand} ${origin}`, '--note', '통합 실행기 full 모드(단계 0·1·11은 사람 확인 필요)', '--out', path.join(runDir, 'report.md'));
+  a.push('--target', `${brand} ${origin}`, '--note', '통합 실행기 full 모드(단계 0·1·11은 사람 확인 필요)' + (asideCheck ? `\n\n**Aside 화면 점검 필요** — 봇 확인 화면이 나와 자동 검수를 멈춤. 아래 주소는 자동으로 확인하지 못함:\n${asideCheck.map((x) => `- ${x.page}/${x.vp} ${x.url}`).join('\n')}` : ''), '--out', path.join(runDir, 'report.md'));
   spawnSync('node', a, { encoding: 'utf8' });
 }
 const stepV = Object.fromEntries(Object.entries(stepResults).map(([s, arr]) => [s, arr.some((e) => e.verdict === 'FAIL') ? 'FAIL' : arr.some((e) => e.verdict === 'UNDECIDABLE') ? 'UNDECIDABLE' : arr.some((e) => e.verdict === 'WARN') ? 'WARN' : 'PASS']));
-const summary = { brand, mode, origin, runDir, steps: stepV, counts: { newFail: nNewFail, existingFail: nOldFail, newWarn: nNewWarn, total: flat.length, undecidable: undecidable.length }, undecidable, issues: flat };
+const summary = { brand, mode, origin, runDir, status: asideCheck ? 'Aside 화면 점검 필요' : 'DONE', asideCheck: asideCheck || [], steps: stepV, counts: { newFail: nNewFail, existingFail: nOldFail, newWarn: nNewWarn, total: flat.length, undecidable: undecidable.length }, undecidable, issues: flat };
 fs.writeFileSync(path.join(runDir, 'run-summary.json'), JSON.stringify(summary, null, 1));
 console.log(`\n=== ${cfg.label} [${mode}] 단계별: ${Object.entries(stepV).map(([s, v]) => `${s}:${v}`).join(' ')}`);
 if (mode === 'baseline') console.log(`기준선 FAIL ${flat.filter((i) => i.level === 'FAIL').length} / WARN ${flat.filter((i) => i.level === 'WARN').length} (전부 "수정 전부터 있던 문제")`);
 else console.log(`신규 FAIL ${nNewFail} / 기존 FAIL ${nOldFail} / 신규 WARN ${nNewWarn}   ${fs.existsSync(exPath) ? '' : '(기준선 없음: 전부 신규로 집계)'}`);
 if (undecidable.length) console.log(`판정불가 ${undecidable.length}건(봇 확인 페이지 응답, PASS 아님): ${undecidable.map((u) => u.page + '/' + u.vp).join(', ')}`);
+if (asideCheck) console.log(`Aside 화면 점검 필요: 봇 확인 화면이 나와 중단함. 점검할 주소 ${asideCheck.length}건${mode === 'baseline' ? ' (기준선의 기존 문제 기록은 저장하지 않음)' : ''}\n${asideCheck.map((x) => `  - ${x.page}/${x.vp} ${x.url}`).join('\n')}`);
 console.log(`결과: ${runDir}/run-summary.json`);
-process.exit(mode === 'baseline' ? 0 : nNewFail ? 1 : 0);
+process.exit(mode !== 'baseline' && nNewFail ? 1 : asideCheck ? 3 : 0);

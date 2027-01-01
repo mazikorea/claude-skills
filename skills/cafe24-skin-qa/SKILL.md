@@ -53,6 +53,7 @@ description: Independent, read-only pre-release QA for Cafe24 skin changes (PC +
 
 - `--pages home,list` 로 일부만, `--delay ms`(기본 2500) 로 요청 간격 조절. 로그인·쓰기·결제·장바구니 담기 없음.
 - 출력은 `run-summary.json`: 단계별 PASS/WARN/FAIL + 이슈마다 `origin = existing(수정 전 기준선에도 있던 문제) | new(이번 수정으로 생긴 문제)`. 종료코드 1은 **신규 FAIL**이 있을 때만. 종합 PASS 판정은 `report.mjs`(full 모드가 `report.md`로 생성) 기준이며 기존 FAIL도 거기엔 남음.
+- **봇 확인 화면이 나오면 그 자리에서 멈춘다(종료코드 3).** `run-summary.json`의 `status`가 `Aside 화면 점검 필요`이고 `asideCheck`에 점검할 주소가 남는다. 통과가 아니다. 그 주소를 Aside 실화면(PC·모바일)으로 확인해 결과를 같은 보고에 적는다. 우회·반복 재시도는 하지 않는다.
 - 기준선은 승인된 원본(현재 라이브)에서만 저장한다. 기준선 재저장 전에는 이전 폴더를 백업.
 - 시각 회귀·성능은 같은 맥북·같은 네트워크에서만 비교(OS·엔진이 다르면 폰트·타이밍이 달라 오탐).
 
