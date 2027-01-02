@@ -156,6 +156,20 @@ cd ~/claude-skills && git pull
 
 ## 스킬 수정/추가 시
 
+**아래 5개는 본문을 여기서 고치지 않습니다.** 원본은 비공개 저장소 `mazikorea/mazikorea-hermes`의 `같이쓰는것/`에 있고, 여기에는 원본을 읽으라는 안내만 있습니다. 원본을 읽으려면 그 저장소 접근 권한과 `gh` 로그인이 필요합니다.
+
+| 스킬 | 원본 |
+|---|---|
+| `sales-report-format.md` | `같이쓰는것/매출리포트/규칙.md` |
+| `business-analysis.md` | `같이쓰는것/사업성검토/규칙.md` |
+| `competitor-benchmark.md` | `같이쓰는것/경쟁사비교/규칙.md` |
+| `document-formatting.md` | `같이쓰는것/문서서식/서식규칙.md` |
+| `survey.md` | `같이쓰는것/설문설계/규칙.md` |
+
+고칠 때는 `mazikorea-hermes`에서 수정안(PR)을 만들고, 담당자가 "반영해"라고 하면 합칩니다.
+
+나머지 스킬은 이렇게 고칩니다.
+
 1. 스킬 파일 수정
 2. `git add . && git commit -m "update: 스킬명" && git push`
 3. 다른 기기에서 `git pull`
@@ -167,7 +181,7 @@ cd ~/claude-skills && git pull
 Claude Code가 아닌 **claude.ai 웹**에서도 스킬을 활용할 수 있음:
 
 1. claude.ai → Projects → 새 프로젝트 생성
-2. Project Instructions에 원하는 스킬 파일 내용을 붙여넣기
+2. Project Instructions에 원하는 스킬 파일 내용을 붙여넣기 (위 표의 5개는 `mazikorea-hermes`의 원본 내용을 붙여넣기)
 3. 해당 프로젝트에서 대화하면 스킬이 적용됨
 
 ---
@@ -175,7 +189,7 @@ Claude Code가 아닌 **claude.ai 웹**에서도 스킬을 활용할 수 있음:
 ## FAQ
 
 **Q: 스킬 파일을 직접 수정해도 되나요?**
-A: 네. 본인 업무에 맞게 수정 가능. 수정 후 커밋+푸시하면 팀 전체에 반영됨.
+A: 네. 수정 후 커밋+푸시하면 팀 전체에 반영됨. 단, 위 표의 5개는 `mazikorea-hermes`에서 수정안(PR)으로 고침.
 
 **Q: 새 스킬을 추가하고 싶어요**
 A: `skills/` 폴더에 `.md` 파일(또는 `SKILL.md`가 든 폴더) 추가. 상단에 name, description, type을 frontmatter로 작성.
